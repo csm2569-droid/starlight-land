@@ -52,7 +52,7 @@ export class Weather {
     let fl = 0; this.pulses = this.pulses.filter(q => t - q.at < 1.2); for (const q of this.pulses) if (t >= q.at) { const a = t - q.at; fl = Math.max(fl, still ? q.power * .3 * Math.sin(Math.min(1, a / 1.1) * Math.PI) : q.power * Math.min(1, a / .025) * Math.exp(-Math.max(0, a - .03) / q.fall)); } this.flash = fl;
     if (!e.ctx) return; this.cover += (at.cover - this.cover) * Math.min(1, dt / .35); if ((this.lookIn -= dt) > 0) return; this.lookIn = .2;
 
-    const c = this.cover, out = 1 - c, H = this.hush * (1 - fine), under = p.y < -4 ? 1 : 0, leak = at.open, ring = (l, i, k, r, y) => { const a = i / k * TAU + .5; l.at(p.x + Math.cos(a) * r, p.y + y, p.z + Math.sin(a) * r); };
+    const c = this.cover, out = 1 - c, H = Math.max(this.hush, .85) * (1 - fine), under = p.y < -4 ? 1 : 0, leak = at.open, ring = (l, i, k, r, y) => { const a = i / k * TAU + .5; l.at(p.x + Math.cos(a) * r, p.y + y, p.z + Math.sin(a) * r); };
     e.to(e.busTone.rain.frequency, 15500 * Math.pow(.33, 1 - H), 1);
     this.far.forEach((l, i) => { ring(l, i, 3, 30, 4); l.set((.3 + I * .3) * H * mix(1, .16 + leak * .28, c) * (1 - under * .72)); if (l.v) l.v.tone = mix(15500, 700 + leak * 3200, c); });
     this.near.forEach((l, i) => { const a = i * Math.PI + t * .02; l.at(p.x + Math.cos(a) * 2.5, p.y - 1.2, p.z + Math.sin(a) * 2.5); l.set((.12 + I * .4) * out * H); });

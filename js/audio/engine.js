@@ -44,7 +44,7 @@ export class Engine {
     this.out = g(0); this.limiter = c.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .28 }).forEach(([k, v]) => this.limiter[k].value = v);
     this.lid = c.createWaveShaper(); this.lid.connect(c.destination); this.limitTo(this.top ?? 1);
     this.limiter.connect(this.out).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.bus = {}; this.busTone = {};
-    for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'thunder' || k === 'alarm' || k === 'haunt' ? this.limiter : k === 'scare' ? this.blast() : this.world); }
+    for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'rain' || k === 'thunder' || k === 'alarm' || k === 'haunt' ? this.limiter : k === 'scare' ? this.blast() : this.world); }
     for (const k in GROUPS) this.groupTo(k, this.group?.[k] ?? 1); for (const k in this.own ?? {}) this.busTo(k, this.own[k]); this.scareTo(this.scare ?? 1); this.send = g(1); this.verbs = new Map(); this.outdoor = this.verb('outdoor'); this.send.connect(this.outdoor.input); this.live = null; this.kinds = Object.keys(ROOMS); this.kinds.forEach((k, i) => setTimeout(() => this.verb(k), 400 + i * 250));
     this.volumeTo(this.volume, 2.5); this.resume();
     (async () => { for (const n of [...this.bytes.keys()]) await this.decode(n).catch(e => { this.failed.push(n); console.warn(n, e); }); })();
@@ -143,7 +143,7 @@ export class Loop {
     const e = this.e, b = e.buffers.get(this.name); if (!e.ready || !b) return; const t = e.t;
     if (this.gain > .002) { if (!this.v) { this.v = e.spot(this.spotOptions); e.set(this.v, this.gain, .8); this.next = 0; } }
     else { if (this.v && !this.playing.size) { e.free(this.v); this.v = null; } return; }
-    if (t < this.next - .6) return; const B = this.beat, t0 = B && !this.next ? Math.ceil((t + .02) / B) * B : Math.max(t + .02, this.next || 0), x = B ? B * 2 : this.whole ? .03 : Math.min(this.fade, rnd(...this.seg) * .35), len = B ? Math.round(rnd(...this.seg) / B / 8) * 8 * B + x : this.whole ? 900 : rnd(...this.seg), src = e.ctx.createBufferSource(), env = e.ctx.createGain(), k = 1 + rnd(-this.vary, this.vary), p = { src, k };
+    const B = this.beat; if (t < this.next - (B ? .6 : 3)) return; const late = this.next && t > this.next, t0 = B && !this.next ? Math.ceil((t + .02) / B) * B : Math.max(t + .02, this.next || 0), len0 = B || this.whole ? 0 : rnd(...this.seg), x = B ? B * 2 : this.whole ? .03 : late ? .3 : Math.min(this.fade, len0 * .35), len = B ? Math.round(rnd(...this.seg) / B / 8) * 8 * B + x : this.whole ? 900 : len0, src = e.ctx.createBufferSource(), env = e.ctx.createGain(), k = 1 + rnd(-this.vary, this.vary), p = { src, k };
     src.buffer = b; src.loop = true; src.playbackRate.value = this.rate * k; const up = Float32Array.from({ length: 24 }, (_, i) => Math.sin(i / 23 * Math.PI / 2)), dn = up.slice().reverse();
     env.gain.setValueCurveAtTime(up, t0, x); env.gain.setValueCurveAtTime(dn, t0 + len - x, x); src.connect(env).connect(this.v.input); src.start(t0, B ? Math.floor(Math.random() * b.duration / B / 8) * 8 * B : this.whole ? 0 : Math.random() * b.duration); src.stop(t0 + len + .05); this.playing.add(p); src.onended = () => { env.disconnect(); this.playing.delete(p); }; this.next = t0 + len - x;
   }
