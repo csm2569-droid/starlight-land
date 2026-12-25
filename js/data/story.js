@@ -291,12 +291,19 @@ const doll0 = g => !g.exhibit || g.exhibit.over || g.exhibit.late || g.flag('pow
 const torn = g => !g.pincer || g.pincer.open;
 const spun = g => !g.teacup || g.teacup.over || g.teacup.late || g.has('key_castle') || g.flag('powered');
 const struck = g => !g.clock || g.clock.open;
+// 래빗과 스타페이스의 첫 등장이 끝났거나, 이미 지나간 저장인지
+const seen1 = (g, k) => !g[k] || g[k].over || g[k].late || g.has('cutter') || g.has('key_factory');
 const shown = g => !g.launch || g.launch.over || g.launch.late || g.flag('powered');
 // 지금 해야 할 일. 위에서부터 done이 아닌 첫 줄이 보인다. at = 배치도 표시 위치
 export const GOALS = [
   { text: '정문 옆 안내센터의 보관함에서 새어 나오는 불빛을 확인하자', done: g => g.has('torch'), at: [26, 247] },
   { text: '정문 안쪽 서편 매표소를 살펴보자', done: g => g.knows('handover'), at: [-22, 210] },
   { text: '중앙 광장 서쪽 분장실에서 재호의 사물함을 찾자', done: g => g.has('key_staff'), at: [-72, 115] },
+  // 스타페이스와 래빗의 첫 등장 (play/aloft.js, orgel.js). 분장실을 나오면 멈춰 있던 놀이기구가 저 혼자 돈다
+  { side: 1, text: '서쪽 관람차에서 손을 흔드는 누군가를 확인하자', done: g => seen1(g, 'aloft') || g.aloft.i >= 6 || g.orgel?.busy, at: [-150, 8] },
+  { side: 1, text: '스타페이스에게서 달아나자', done: g => seen1(g, 'aloft') || g.aloft.i < 6, at: null },
+  { side: 1, text: '회전목마에서 나는 오르골 소리를 확인하자', done: g => seen1(g, 'orgel') || g.orgel.i >= 7, at: [0, 26] },
+  { side: 1, text: '래빗에게서 달아나자', done: g => seen1(g, 'orgel') || g.orgel.i < 7, at: null },
   { text: '남동쪽 직원 관리실로 가자', done: g => g.has('key_train') && g.has('cutter'), at: [215, 210] },
   // 뭉치의 첫 등장 (play/meet.js). 인형의 집으로 가는 길에 놀이기구 하나가 저 혼자 움직인다
   { side: 1, text: '별똥별 떨어지기에서 나는 소리를 확인하자', done: g => met(g) || g.meet?.i >= 6 || g.has('key_factory'), at: [212, 84] },

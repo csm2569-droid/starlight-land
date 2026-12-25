@@ -924,6 +924,50 @@ def _():  # 고장 난 시계의 추격: 똑딱이 넷에 한 번씩 비고, 그
     put(o, fade(rate(load('BowedPsaltery_C4_Main_LongBow_rr1.wav', .3, 6), .4)[:, :int(8 * SR)], 1.6, 2.6), 1, .15); put(o, fade(rate(load('BowedPsaltery_Fs4_Main_LongBow_rr1.wav', .3, 6), .4)[:, :int(8 * SR)], 1.6, 2.6), 10.5, .15); return o
 
 
+# ── 래빗과 스타페이스의 첫 등장 (play/orgel.js, aloft.js) ── 가락은 이 게임을 위해 새로 지었다. 글로켄슈필과 유리잔 녹음을 한 음씩 이어 붙인다
+TOOTH = {83: -38, 76: 26, 80: -24, 72: 14, 69: -10}  # 오르골 빗살마다 어긋난 정도(100이 반음). 같은 음은 늘 똑같이 틀린다
+def comb(m, n=2.6): g, r = ring(m); x = rate(g, r * 2 ** ((TOOTH.get(m, 0) + rng.normal(0, 4)) / 1200)); return lp(fade(x[:, :int(n * SR)], .001, n * .55), 5200, 1)
+STUCK = [(76, 1), (75, 1), (76, 1)]
+ORGEL = [(81, 2), (84, 1), (83, 3), (80, 2), (83, 1), (81, 3), (77, 2), (81, 1), (79, 1), (77, 1), (76, 1), *STUCK, (72, 3), (81, 2), (84, 1), (83, 3), (80, 2), (83, 1), (81, 3), (77, 1), (76, 1), (74, 1), *STUCK, *STUCK, *STUCK, (76, 1), (75, 2), (74, 1), (72, 1), (71, 1), (69, 3), (0, 3)]
+ORGEL_BASS = [57, 52, 52, 57, 53, 55, 52, 57, 57, 52, 52, 57, 50, 52, 52, 52, 51, 52, 57, 57]
+def pin(i): return hp(clip(rate(load(('wood_click2_mp.wav', 'wood_click3_vl1.wav')[i % 2]), 1.7 + .2 * (i % 3)), .06), 900)
+@loop('orgel', -25)
+def _():  # 느린 왈츠. 일곱째 마디에서 바늘이 걸린 듯 같은 세 음을 되풀이하고, 겨우 빠져나온다
+    b, bars = .56, len(ORGEL_BASS); n = int(bars * 3 * b * SR); o = np.zeros((1, n)); t = 0
+    for m, d in ORGEL:
+        if m: put(o, comb(m), t * b + rng.uniform(0, .022), .62 if m > 80 else .7)
+        t += d
+    for i, r in enumerate(ORGEL_BASS): put(o, comb(r + 12, 3), i * 3 * b, .4); [put(o, comb(q, 1.5), (i * 3 + 1 + k) * b + .012 * k, .17) for k, q in enumerate((r + 19 if r != 52 else r + 16, r + 24 if r != 52 else r + 19))]
+    for i in range(bars * 6): put(o, pin(i), i * b / 2, .035 + .02 * (i % 6 == 0))
+    x = room(np.concatenate([o, o], 1), .62, .5)[:, n:n * 2]; w = np.arange(n) / SR; i = np.arange(n) + SR * .0035 * (np.sin(2 * np.pi * w * round(n / SR * .45) / (n / SR)) + .5 * np.sin(2 * np.pi * w * round(n / SR * 1.3) / (n / SR))); return x[:, np.floor(i).astype(int) % n]
+@shot('orgel_end', .7)
+def _():  # 0 태엽이 풀려 늘어지다 같은 음에 걸리고, 용수철이 끊긴다, 1 멎은 뒤에 혼자 한 번 울리는 음, 2~4 회전판이 덜컥 걸리며 흔들린다
+    P, t = [], 0
+    for i, (m, d) in enumerate([(76, .5), (75, .56), (76, .66), (76, .3), (76, .24), (75, .9), (76, .34), (76, .2), (76, .14), (76, .12), (74, .95)]): P.append((bend(comb(m), lambda s, k=i: max(.3, 1 - .035 * k - s * .05 * k)), t, .8)); t += d
+    snap = layer((bend(rate(pick_cut('ratchet', 2), 1.3), lambda s: max(.2, 1.4 - s * 1.3))[:, :int(.9 * SR)], 0, .5), (hp(rate(pick_cut('ring', 0), 1.9), 500)[:, :int(.9 * SR)], 0, .35), (rate(load('wood_click3_vl2.wav'), .6), .02, .6)); tune = layer(*P, (snap, t, .8))
+    J = [layer((bend(lp(rate(pick_cut('squeak', 1 + i), .5), 2200), lambda s: max(.3, 1 - .5 * s))[:, :int(1.3 * SR)], 0, .6), (rate(pick_cut('ratchet', i), .55)[:, :int(.7 * SR)], .04, .5), (kick(3, 1 + i % 2, .7), .02, .7), (lp(IRONS(i, .55), 1300)[:, :int(1.2 * SR)], .03, .4)) for i in range(3)]
+    return [fade(room(tune, .5, 1)[:, :int((t + 1.4) * SR)], .001, .9), fade(room(bend(comb(76, 3), lambda s: .74 - .03 * s), .4, 1.4)[:, :int(3.2 * SR)], .001, 1.8)] + [fade(room(x, .4, .7)[:, :int(1.5 * SR)], .002, .7) for x in J]
+LULL = [(77, 2), (81, 2), (84, 3), (82, 1), (81, 2), (77, 2), (79, 4), (77, 2), (81, 2), (86, 3), (84, 1), (82, 2), (79, 2), (81, 4), (82, 2), (81, 2), (79, 2), (78, 2), (77, 3), (79, 1), (77, 4), (0, 4)]
+def cup(m, n): S = {63: 'glass1_Ds4_Slow', 66: 'glass2_Fs4_Slow', 70: 'glass3_As4_Slow'}; k = min(S, key=lambda q: abs(q - m)); x = rate(load(S[k] + '_1_Main.wav', .4), 2 ** ((m - k) / 12)); return fade(hp(x, 160)[:, :int(n * SR)], min(.7, n * .3), min(1.4, n * .45))
+@loop('wheel_lull', -27)
+def _():  # 높은 곳에서 들려오는 자장가. 유리잔이 화음을 길게 깔고, 종이 가락을 짚는다. 끝에서 셋째 마디의 반음이 풀리지 않는다
+    b = .62; total = sum(d for _, d in LULL); n = int(total * b * SR); o = np.zeros((1, n)); t = 0
+    for m, d in LULL:
+        if m: g, r = ring(m - 12); put(o, lp(fade(rate(g, r)[:, :int(2.8 * SR)], .004, 1.6), 3600, 1), t * b + rng.uniform(0, .03), .6); put(o, cup(m - 12, d * b + .8), t * b, .16)
+        t += d
+    for i in range(int(total // 4)): [put(o, cup(q, 4 * b + 1.4), i * 4 * b, .2) for q in ((65, 72), (65, 69), (65, 70), (64, 70), (65, 72), (62, 70), (63, 70), (65, 69), (66, 70), (66, 69), (65, 72), (65, 71))[i % 12]]
+    return room(np.concatenate([o, o], 1), .5, 1.3)[:, n:n * 2]
+@shot('head_turn', .8)
+def _():  # 0~3 목이 한 눈금씩 돌아가며 걸린다, 4 천이 길게 비틀린다, 5 한 바퀴를 돌아 제자리에 물린다
+    N = [layer((rate(load(f'Claves{1 + i % 2}_Hit_v1_rr1_Mid.wav'), .5 + .05 * i), 0, .8), (rate(pick_cut('ratchet', i % 3), .7 + .06 * i)[:, :int(.22 * SR)], 0, .7), (rate(load('wood_click3_vl2.wav'), .55), .025, .6), (CLOTH(i, .6, .5, 1800), 0, .5)) for i in range(4)]
+    twist = layer((bend(CLOTH(2, .5, 3, 1900), lambda t: .5 + .16 * np.sin(t * 5)), 0, 1), (bend(lp(rate(load('guiro_superlong.wav'), .3), 1800), lambda t: .4 + .1 * np.sin(t * 3))[:, :int(2.4 * SR)], .1, .4)); lock = layer((rate(pick_cut('lock', 2), .6), 0, .8), (rate(load('LogDrumLo_MedM_v1_rr1_Sum.wav'), .5), .02, .9), (lp(IRONS(2, .6), 1500)[:, :int(1 * SR)], .02, .35))
+    return [fade(room(x, .3, .4)[:, :int(.6 * SR)], .001, .3) for x in N] + [fade(room(twist, .35, .6)[:, :int(2.6 * SR)], .15, .8), fade(room(lock, .4, .8)[:, :int(1.6 * SR)], .001, .9)]
+@shot('gondola', .8)
+def _():  # 0 관람차가 삐걱이며 천천히 선다, 1 걸쇠가 풀리고 문이 열린다, 2 쇠 발판을 딛는다, 3 빈 칸이 앞뒤로 흔들린다
+    S = lambda i, r, f=2400: lp(rate(pick_cut('squeak', i), r), f); halt = layer((bend(S(1, .42), lambda t: max(.3, .95 - .16 * t))[:, :int(3.4 * SR)], 0, .8), (rate(pick_cut('groan', 1), .75)[:, :int(3 * SR)], .3, .6), (kick(5, 1, .55), 2.3, .8), (lp(IRONS(3, .45), 1200)[:, :int(1.6 * SR)], 2.3, .5))
+    door = layer((rate(pick_cut('lock', 1), .8), 0, .8), (bend(S(4, .6, 3200), lambda t: .8 + .22 * np.sin(t * 4))[:, :int(1.8 * SR)], .35, .8), (rate(pick_cut('door_bash', 0), .8)[:, :int(.6 * SR)], 1.65, .35)); step = layer((rate(pick_cut('step_metal', 0), .65), 0, 1), (kick(3, 1, .8), 0, .5), (CLOTH(1, .7, .7), 0, .5)); rock = layer((bend(S(7, .55), lambda t: .8 + .3 * np.sin(t * 2.6))[:, :int(2.4 * SR)], 0, .8))
+    return [fade(room(halt, .4, 1)[:, :int(4.2 * SR)], .15, 1.2), fade(room(door, .35, .6)[:, :int(2.5 * SR)], .001, .5), fade(room(step, .35, .6)[:, :int(1 * SR)], .001, .5), fade(room(rock, .35, .7)[:, :int(2.6 * SR)], .1, 1)]
+
 def save(name, x, kbps):
     x = np.asarray(x, np.float32); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(x.shape[0]), '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', os.path.join(OUT, name + '.mp3')], input=x.T.tobytes(), check=True)
 

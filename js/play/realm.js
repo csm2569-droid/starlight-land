@@ -16,7 +16,7 @@ export class Realm {
   get quiet() { const g = this.g; return g.story && g.act === 'ruin' && !g.opening && !g.foe?.live && !g.scares.busy && !g.frozen && !g.mount && !g.hidden && !g.tapes.length && !g.events.ending && !g.swarm?.active && g.player.body.y > -4; }
 
   // 저마다의 첫 등장이 끝나기 전, 그리고 보스 사건이 진행되는 동안에는 나오지 않는다
-  held(id) { const g = this.g; return id === 'bear' ? !!g.meet?.holds : id === 'clown' ? !!(g.launch?.holds || g.launch?.on || g.rail?.on) : id === 'sheep' ? !!(g.teacup?.holds || g.teacup?.busy || g.clock?.on) : id === 'doll' && !!(g.exhibit?.holds || g.exhibit?.busy || g.pincer?.on); }
+  held(id) { const g = this.g; return id === 'rabbit' ? !!(g.orgel?.holds || g.orgel?.busy) : id === 'star' ? !!(g.aloft?.holds || g.aloft?.busy) : id === 'bear' ? !!g.meet?.holds : id === 'clown' ? !!(g.launch?.holds || g.launch?.on || g.rail?.on) : id === 'sheep' ? !!(g.teacup?.holds || g.teacup?.busy || g.clock?.on) : id === 'doll' && !!(g.exhibit?.holds || g.exhibit?.busy || g.pincer?.on); }
   // ── 놀이기구 소리 ──
   heard(ride) {
     const g = this.g; for (const m of g.prowl.all()) { const L = hypot(m.body.x - ride.at.x, m.body.z - ride.at.z), mine = ride.owner === m.id; if (m.mode === 'perch') { if (mine && !m.seatOf?.stay && L < 60) { m.enter('alert', { goal: { ...ride.at }, go2: true, for: 1 }); m.guard(ride); } continue; } if (mine ? L < 75 : m.wild > 1 && L < 34) m.guard(ride); }

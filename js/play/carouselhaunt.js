@@ -44,6 +44,7 @@ export class Haunt {
   update(dt) {
     this.time += dt; const g = this.g, C = this.C, d = C.near, calm = this.calm(); for (const k in this.men) { const S = this.men[k]; if (S.root.visible) S.update(dt); }
     if (C.fresh) { if (this.ev) this.clear(); return this.tidy(dt, d); } if (this.odd) { this.odd = null; }
+    if (g.orgel?.on) { if (this.ev || this.small) this.clear(); this.wait = max(this.wait, 12); return; }
     if (this.ev) { if (!calm && !this.ev.free) return this.abort(); this.ev.t += dt; if (this.ev.run(dt, this.ev) === false) this.finish(); return; }
     if (this.small) { this.small.t += dt; if (!calm || this.small.run(dt, this.small) === false) { this.small = null; C.want = C.job || C.s.gear ? C.want : 0; } }
     if (!calm || d > UNREST.range || C.free) return; if (d < 46) for (const w of ['rabbit', 'clown', 'doll']) { const m = g.cast?.who?.[w]; if (m && !m.ready && d < 40 && !this.asked?.[w]) { (this.asked ??= {})[w] = 1; m.load?.(); break; } }
@@ -51,7 +52,7 @@ export class Haunt {
     if (C.job || C.s.gear && C.live && C.s.power) { return; } if ((this.wait -= dt) < 0) this.choose(d);
   }
   choose(d) {
-    const g = this.g, H = this.C.s.h, e = g.eye, q = { d, facing: cos(e.yaw) * e.z + sin(e.yaw) * e.x > d * .5 }, L = Object.entries(EVENTS).filter(([n, v]) => !this.last.includes(n) && v.on(q) && (!v.who || g.cast?.who?.[v.who]?.ready)).map(([n, v]) => [n, v.w / (1 + (H[n] ?? 0) * 1.3)]); let r = Math.random() * L.reduce((a, b) => a + b[1], 0); const n = L.find(([, w]) => (r -= w) < 0)?.[0]; if (!n) return void (this.wait = 4); this.start(n);
+    const g = this.g, H = this.C.s.h, e = g.eye, q = { d, facing: cos(e.yaw) * e.z + sin(e.yaw) * e.x > d * .5 }, L = Object.entries(EVENTS).filter(([n, v]) => !this.last.includes(n) && v.on(q) && (!v.who || g.cast?.who?.[v.who]?.ready) && !(v.who === 'rabbit' && g.orgel?.holds)).map(([n, v]) => [n, v.w / (1 + (H[n] ?? 0) * 1.3)]); let r = Math.random() * L.reduce((a, b) => a + b[1], 0); const n = L.find(([, w]) => (r -= w) < 0)?.[0]; if (!n) return void (this.wait = 4); this.start(n);
   }
   start(n) { const H = this.C.s.h; this.clear(); this.last = [n, ...this.last].slice(0, 3); H[n] = (H[n] ?? 0) + 1; this.small = null; this.ev = { n, t: 0, step: 0 }; if (this[n](this.ev) === false) { this.ev = null; this.wait = 5; return false; } this.g.events?.rest?.(22); this.g.dirty(); return true; }
   finish() { const n = Object.values(this.C.s.h).reduce((a, b) => a + b, 0); this.ev = null; this.hideAll(); this.dark(0); this.wait = rnd(...UNREST.event) * (1 + min(1.2, n * .08)); }

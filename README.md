@@ -94,6 +94,11 @@
 | `js/play/pincer.js`, `js/play/pincerkit.js` | 대형 집게: 준비, 마네킹의 머리, 유인, 바깥 패널, 붙잡음과 해체(시간표 `GRIP`, `DROP`), 4차 변이, 추격 / 장치의 모양. 변이한 여럿이의 추격은 `hunters.js`의 `Doll.fury`. 저장은 `state.pincer` |
 | `js/monsters/pieces.js`, `js/monsters/talons.js` | 떨어진 부품의 물리와 다시 붙기 / 등에 붙은 갈고리 다리 |
 | `js/data/dolls.js` | 전시 인형의 자리, 첫 등장의 임무(`MISSION`), 집게의 준비 단계(`PREP`), 유인(`LURES`), 조절값(`SHOW`, `GRAB`). **임무와 퍼즐은 아직 임시**: 미션이 끝나면 `game.exhibit.finish('id')`, `game.pincer.finish('단계 id')`를 부르고 그 줄의 `temp`를 지운다 |
+| `js/play/orgel.js` | 래빗의 첫 등장: 저절로 도는 회전목마의 말에 앉아 손을 흔들고, 음악이 늘어지며 판이 멎고, 불이 꺼진 뒤 내려와 짧게 쫓는다 |
+| `js/play/aloft.js` | 스타페이스의 첫 등장: 관람차 칸에서 손을 흔들며 내려와 머리만 정확히 한 바퀴 돌리고, 걸어 나와 짧게 쫓는다. 바퀴는 `rides.js` Wheel의 `guide`, 문은 `plunge.js`의 `guest`를 빌려 쓴다 |
+| `js/play/first.js` | 두 첫 등장의 공통 뼈대: 시작 조건, 겹침 방지, 저장과 이어 하기, 추격의 끝, 구조물 뒤로 물러나기 |
+| `js/monsters/debut.js` | 두 첫 등장의 관절 몸짓(손 흔들기, 말에서 내려오기, 첫 질주, 머리 회전, 어긋난 추격). 원래 몸짓 위에 얹고 서서히 이어 붙인다 |
+| `js/data/debut.js` | 두 첫 등장의 박자와 거리(`ORGEL`, `ALOFT`, `HUNT`), 머리 회전표(`TURN`). 검사는 `node tests/debut.mjs` |
 | `js/play/teacup.js`, `js/play/teakit.js` | 찻잔: 목화의 첫 등장(인형 사이에 섞임, 보지 않는 사이에 달라지는 고개, 회전과 반대로 도는 목, 급정지, 내려오기)과 첫 추격 / 운전 일지, 차단기, 비상 정지 손잡이의 모양. 찻잔은 `rides.js` Cups의 `guide`가 움직인다. 저장은 `state.teacup` |
 | `js/play/clock.js`, `js/play/clockkit.js` | 대형 괘종시계: 준비, 방울 유인, 쇠고리, 바깥 패널, 특수 작동, 충돌, 무너짐(시간표 `FALL`), 4차 변이, 추격 / 시계 몸통과 장치의 모양. 추는 `rides.js` Pendulum의 `guide`가 힘만 보태는 진자이고, 맞았는지는 추와 목뼈의 실제 자리로 정한다. 저장은 `state.clock` |
 | `js/monsters/drag.js` | 무너진 목: 바닥에 떨어지고 끌리고 걸리는 밧줄 같은 물리(`Drag`)와 변이 장면의 정해 둔 모양(`SHAPE`). 변이한 목화의 추격은 `hunters.js`의 `Sheep.fury` |
