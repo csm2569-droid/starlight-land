@@ -28,7 +28,7 @@ export class Rail extends Affair {
   get train() { return this.g.rides.by.train; }
   get busy() { return this.i >= COMING && this.i < DONE; } get on() { return this.i >= LURING && this.i < DONE; }
   // 이야기에서는 장난감 공장에서 별빛성 열쇠를 얻은 뒤, 중앙 광장으로 돌아가기 전에 시작한다
-  get live() { const g = this.g; return !g.story || g.has('key_castle') || !!g.state.got?.includes('key_castle'); }
+  get live() { const g = this.g; return !g.story || g.debuts?.done('clown') !== false && (g.has('key_castle') || !!g.state.got?.includes('key_castle')); }
   // 중앙 광장의 사건이 시작될 수 있는지 (echo.js)
   get open() { const g = this.g; return this.over || g.flag('plaza') || g.flag('below'); }
   // 이 사건이 끝나기 전에는 다른 놀이기구로 빙글이가 4차까지 가지 않는다 (mutate.js)

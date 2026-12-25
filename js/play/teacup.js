@@ -23,9 +23,9 @@ export class Teacup extends Affair {
   get ride() { return this.g.rides.by.cups; }
   get busy() { return this.i >= STOPPED && this.i < DONE; } get on() { return this.busy; }
   // 후반까지 가 버린 이야기에서는 첫 등장을 새로 시작하지 않는다
-  get late() { const g = this.g; return !!g.story && (g.flag('powered') || g.flag('below') || g.flag('plaza')); }
+  get late() { const g = this.g; return !!g.story && (g.flag('below') || g.flag('plaza')); }
   // 첫 등장이 끝나기 전까지 목화는 다른 곳에 나오지 않는다 (cast.js, realm.js)
-  get holds() { return !!this.g.story && !this.over && !this.late; }
+  get holds() { return !!this.g.story && !this.over; }
   // 인형의 집에서 공장 열쇠를 얻은 뒤부터 찻잔이 저절로 돈다
   get live() { const g = this.g; return !g.story || !this.late && (g.has('key_factory') || !!g.state.got?.includes('key_factory')); }
   resume() { const g = this.g, i = this.s.i; if (!g.story) return; if (this.fresh && (this.late || (g.state.cast?.met?.sheep ?? 0) > 0)) { this.i = DONE; this.keep(); return; } this.i = i === DONE ? DONE : i >= READY ? READY : UNSEEN; this.quick = i > STOPPED; }
@@ -52,7 +52,7 @@ export class Teacup extends Affair {
   hold() { const m = this.m, b = m.body, c = this.cupAt(), y = this.face0 + c.yaw; Object.assign(b, { x: c.x + sin(y) * BACKW, y: FLOOR + SINK, z: c.z + cos(y) * BACKW, vy: 0, grounded: true }); m.yaw = y; m.v = m.spin = 0; m.moved = m.faced = true; }
   seat() {
     const g = this.g, m = this.foe, p = g.player.body; if (!m || g.evolve.on) return false; if (!m.ready) { if (m.failed && g.story) { this.i = DONE; this.keep(); this.free2(); } else m.load?.(); return false; } if (m.live) { if (m.hiddenAt(m.body) && !m.tracking) m.vanish(); return false; } const c = this.cupAt(); if (!this.demo && !g.outOfView(c.x, FLOOR + 1.6, c.z) && hypot(c.x - p.x, c.z - p.z) < 48) return false;
-    this.face0 = 0; m.appear({ x: c.x, y: FLOOR + SINK, z: c.z }, 'idle', { life: 0, stage: 2, yaw: c.yaw }); m.limit = 1e6; m.staged = m.aboard = true; m.enter('aboard'); m.looks = false; m.stoop = 0; this.m = m; const a = m.actor; a.glue = true; a.slow = 0; this.neck = { w: 1, v: { ...TOY }, long: 1.02, fast: 12, aim: 0, yaw: 0, pitch: .12, roll: .1, sit: 1, hoof: [1.38, 1.1] }; a.crane = this.neck; this.look = { aim: 0, roll: .1, x: 0, y: 0 }; this.hold(); for (let i = 0; i < 6; i++) { a.update(.05, { ...m.body, yaw: m.yaw }, { d: 20 }); a.crane = this.neck; } return true;
+    this.face0 = 0; m.appear({ x: c.x, y: FLOOR + SINK, z: c.z }, 'idle', { debut: true, life: 0, stage: 2, yaw: c.yaw }); m.limit = 1e6; m.staged = m.aboard = true; m.enter('aboard'); m.looks = false; m.stoop = 0; this.m = m; const a = m.actor; a.glue = true; a.slow = 0; this.neck = { w: 1, v: { ...TOY }, long: 1.02, fast: 12, aim: 0, yaw: 0, pitch: .12, roll: .1, sit: 1, hoof: [1.38, 1.1] }; a.crane = this.neck; this.look = { aim: 0, roll: .1, x: 0, y: 0 }; this.hold(); for (let i = 0; i < 6; i++) { a.update(.05, { ...m.body, yaw: m.yaw }, { d: 20 }); a.crane = this.neck; } return true;
   }
   unseat() { const m = this.m; if (m) { this.free(); if (m.live && m.mode !== 'grab') m.vanish(); } this.m = null; this.unlit(); this.free2(); }
   free() { const m = this.m; if (!m) return; this.loose(m); m.eerie = 0; if (m.actor) { m.actor.slow = 1; m.actor.crane = null; } }

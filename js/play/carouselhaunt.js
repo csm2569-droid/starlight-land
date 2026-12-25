@@ -126,7 +126,7 @@ export class Haunt {
 
   // ── C. 거울 ──
   mirror(E) {
-    E.off = 0; E.late = any(this.M.mounts.filter(m => !m.def.coach && m.def.r > 10)); const W = ['rabbit', 'clown', 'doll'].filter(k => this.g.cast?.who?.[k]?.ready), S = W.length ? this.man(any(W)) : null; E.man = S;
+    E.off = 0; E.late = any(this.M.mounts.filter(m => !m.def.coach && m.def.r > 10)); const W = ['rabbit', 'clown', 'doll'].filter(k => this.g.cast?.who?.[k]?.ready && this.g.debuts?.done(k) !== false), S = W.length ? this.man(any(W)) : null; E.man = S;
     E.run = (dt, E) => { const g = this.g, e = g.eye, d = this.C.near; if (d > 13) return false; const toward = (cos(e.yaw) * e.z + sin(e.yaw) * e.x) / max(.1, d); if (E.t > 1.2) E.off += dt * min(.42, (E.t - 1.2) * .12); if (toward > .45) E.look = (E.look ?? 0) + dt;
       if (S && E.look > 5 && !E.there) { E.there = 1; E.y = g.player.body.y; g.shot('tine', { x: 0, y: 6, z: 0, cut: 1, gain: .2, rate: .6, ref: 5, solid: false }); } if (E.there && !E.over) { const l = 2.6 - min(1, E.near = (E.near ?? 0) + dt * .14), A = atan2(e.x, e.z), q = { x: e.x + sin(A) * l + cos(A) * .2, z: e.z + cos(A) * l - sin(A) * .2 }; E.lamp ??= g.light('ca_ev0', { x: q.x * .8, y: DECK + 2.7, z: q.z * .8, color: 0xffc890, power: .8, flicker: .5 }); S.position.set(q.x, DECK, q.z); S.rotation.y = atan2(e.x - q.x, e.z - q.z); S.update(dt); if (toward < .1) { E.over = E.t; this.dark(0); g.shot('whisper', { ...g.behind(1.6), gain: .4, length: 1.8, rate: .7, ref: 2, solid: false }); this.C.after = 0; if (g.sound.director) g.sound.director.hushLeft = 4; } }
       return !(E.over && E.t - E.over > 4) && E.t < 34; };

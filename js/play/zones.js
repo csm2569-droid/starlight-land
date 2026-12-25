@@ -89,7 +89,7 @@ export class Zones {
   }
   // 보관실의 토끼: 세 번째로 찾으면 빈 옷걸이에 토끼가 서 있다. 그다음에는 다시 없다
   store(d) {
-    const g = this.g, c = this.costumes, G = g.greeter; if ((c.s.visits ?? 0) !== 2 || c.s.guest) return; if (d < 60 && !G.ready) G.load(); const q = c.list[5];
+    const g = this.g, c = this.costumes, G = g.greeter; if ((c.s.visits ?? 0) !== 2 || c.s.guest || !g.debuts.done('rabbit')) return; if (d < 60 && !G.ready) G.load(); const q = c.list[5];
     if (!this.guest && d > 12 && d < 34 && G.ready && G.free && !G.on && !g.foe.live) { const at = c.at(q.x, 0, q.z); if (G.stand({ x: at.x, y: at.y, z: at.z }, { yaw: c.root.rotation.y + q.p.rotation.y, act: 'idle', look: false })) { G.dry = .3; this.guest = 1; G.still = true; } }
     if (this.guest && G.on && G.seen > 1.6 && d < 9 && (G.hiddenNow() || G.d < 1.9)) { if (!G.hiddenNow()) g.flick = .5; c.set('guest', 1); g.after(G.hiddenNow() ? 0 : .2, () => { G.leave(); this.guest = 0; g.shot('step_heavy', { ...g.behind(3), gain: .6, ref: 3 }); g.echo.trail(g.behind(3), 5); }); }
   }
@@ -114,7 +114,7 @@ export class Zones {
         if ((R.creak = (R.creak ?? 1) - dt) < 0) { R.creak = rnd(2.5, 5); g.shot(Math.random() < .5 ? 'groan' : 'squeak', { ...g.behind(4), gain: .3, rate: rnd(.6, .9), ref: 4, solid: false, bus: 'machine' }); }
         if (t > T * .3 && !R.a) { R.a = 1; g.say('…아래에 불이 켜지고 있다.', 4); } if (t > T / 2 + 1 && !R.b) { R.b = 1; g.say(first ? '음악이 들린다. 사람들이 웃는 소리도. 여기서는 전부 그대로인데.' : '위에서 보면 아직도 그날 저녁이다.', 5); }
         if (t > T / 2 + W - 1.6 && !R.c) { R.c = 1; const c = V.carAt(i); for (let n = 0; n < 3; n++) g.after(n * .5, () => g.shot('knock', { x: c.x, y: c.y, z: c.z, cut: n % 2, gain: .8, ref: 3, solid: false, bus: 'machine' })); }
-        const next = V.carAt((i + 19) % 20), seat = { x: next.x, y: next.y - 3.05, z: next.z }; if (first && top && !R.g && t > T / 2 + W + 2.5 && G.ready && G.free) { R.g = 1; G.stand(seat, { act: 'watch' }); R.lamp = g.light('cabin', { ...seat, y: seat.y + 2.6, color: 0xc8d4ff, power: .9, flicker: .6 }); g.after(.4, () => g.shot('whisper', { ...seat, y: seat.y + 2, gain: .5, ref: 5, length: 2, solid: false })); }
+        const next = V.carAt((i + 19) % 20), seat = { x: next.x, y: next.y - 3.05, z: next.z }; if (first && top && !R.g && g.debuts.done('rabbit') && t > T / 2 + W + 2.5 && G.ready && G.free) { R.g = 1; G.stand(seat, { act: 'watch' }); R.lamp = g.light('cabin', { ...seat, y: seat.y + 2.6, color: 0xc8d4ff, power: .9, flicker: .6 }); g.after(.4, () => g.shot('whisper', { ...seat, y: seat.y + 2, gain: .5, ref: 5, length: 2, solid: false })); }
         if (R.g === 1 && G.on) { G.p = seat; Object.assign(R.lamp, { x: seat.x + 1.4, y: seat.y + 2.2, z: seat.z + .6 }); G.yaw = G.toward(seat); G.m.actor.R.y = seat.y; if (G.seen > 2.4 && G.hiddenNow() || y < 34) { if (!G.hiddenNow()) g.flick = .4; G.leave(); g.unlight('cabin'); R.g = 2; } }
         if (t > T + W + .3) { g.mount = null; g.state.torch = lamp; g.veil.set(false); g.unlight('cabin'); if (R.g === 1) G.leave(); V.wheel(from); g.state.done.wheel = 1; g.ui.black(.7); p.teleport({ x: -164.6, y: 8.92, z: 5, yaw: -PI / 2 }); g.dirty(); if (first) g.after(1.6, () => g.say('내려오니 다시 비가 온다. 옆 칸의 문이 흔들리고 있다. 안은 비어 있다.', 5)); }
       },

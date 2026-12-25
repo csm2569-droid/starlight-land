@@ -32,7 +32,7 @@ export class Clock extends Affair {
   constructor(g) { super(g, { key: 'clock', who: 'sheep', states: STATES, back: BACK, steps: STEPS, label: '목화 괘종시계' }); this.s.prep ??= {}; this.did = new Set(); this.sus = 0; this.ride = g.rides.by.pendulum; this.build(); this.bar(); this.resume(); }
   get busy() { return this.i >= COMING && this.i < DONE; } get on() { return this.i >= LURING && this.i < DONE; }
   // 이야기에서는 여럿이의 일이 끝난 뒤, 중앙 광장으로 돌아가기 전에 시작한다
-  get live() { const g = this.g; return !g.story || (g.has('key_castle') || !!g.state.got?.includes('key_castle')) && g.pincer?.open !== false; }
+  get live() { const g = this.g; return !g.story || g.debuts?.done('sheep') !== false && (g.has('key_castle') || !!g.state.got?.includes('key_castle')) && g.pincer?.open !== false; }
   // 중앙 광장의 사건이 시작될 수 있는지 (echo.js)
   get open() { const g = this.g; return this.over || g.flag('plaza') || g.flag('below'); }
   // 이 사건이 끝나기 전에는 다른 놀이기구로 목화가 4차까지 가지 않는다 (mutate.js)

@@ -23,7 +23,7 @@ export class Stalker extends Hunter {
 
   // 지나온 길 위, 보이지 않는 곳에서 나타난다. 자리가 없으면 false
   hunt({ near = 26, far = 46, mode = 'patrol', patience = 100, aware } = {}) {
-    if (this.g.aloft?.holds || this.g.aloft?.busy || !this.able || this.g.foe.live || this.g.hidden || this.g.frozen) return false; const g = this.g, T = g.trail, p = g.player.body; for (let i = T.length - 1; i > 0; i--) { const q = T[i], d = hypot(q.x - p.x, q.z - p.z); if (d > far + 20) return false; if (d < near || d > far || !this.hiddenAt(q)) continue; this.appear(q, mode, { at: i, life: patience, aware }); return true; } return false;
+    if (this.g.aloft?.holds || this.g.aloft?.busy || this.g.debuts && !this.g.debuts.done('star') || !this.able || this.g.foe.live || this.g.hidden || this.g.frozen) return false; const g = this.g, T = g.trail, p = g.player.body; for (let i = T.length - 1; i > 0; i--) { const q = T[i], d = hypot(q.x - p.x, q.z - p.z); if (d > far + 20) return false; if (d < near || d > far || !this.hiddenAt(q)) continue; this.appear(q, mode, { at: i, life: patience, aware }); return true; } return false;
   }
   skill(d) { return d > 4 && d < 20 ? stretch(this) : null; }
   stand() { if (this.actor) this.actor.take = this.take; }

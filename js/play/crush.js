@@ -28,7 +28,7 @@ export class Crush extends Affair {
   get press() { return this.g.rides.by.press; }
   get busy() { return this.i >= COMING && this.i < DONE; } get on() { return this.i >= LURING && this.i < DONE; }
   // 이야기에서는 회전목마의 일이 끝난 뒤, 별빛성 열쇠를 찾으러 다시 공장에 왔을 때 시작한다
-  get live() { const g = this.g; return !g.story || !g.waltz || g.has('key_star') || !!g.state.got?.includes('key_star'); }
+  get live() { const g = this.g; return !g.story || !g.waltz || g.debuts?.done('bear') !== false && (g.has('key_star') || !!g.state.got?.includes('key_star')); }
   // 벽의 열쇠함이 열리는지 (objects.js의 keyboard)
   get open() { const g = this.g; return this.over || g.flag('plaza') || g.flag('below'); }
   // 이 사건이 끝나기 전에는 다른 놀이기구로 뭉치가 4차까지 가지 않는다 (mutate.js)

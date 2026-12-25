@@ -30,6 +30,7 @@ export class Monster {
   get d() { const p = this.g.player.body; return hypot(this.body.x - p.x, this.body.z - p.z, (this.body.y - p.y) * 1.5); }
 
   appear(p, mode, o = {}) {
+    if (!o.debut && this.g.debuts?.stop(this.id, mode)) return false; // 첫 등장 전에는 어디에도 나오지 않는다
     const b = this.body, g = this.g, q = g.player.body; Object.assign(b, { x: p.x, y: p.y, z: p.z, vy: 0, grounded: true }); g.world.move(b, 0, 0); this.live = true; this.mode = mode; this.t = 0; this.aware = o.aware ?? 0; this.lost = this.stuck = 0; this.at = o.at ?? this.closest(); this.clock = {}; this.giveUp = false; this.wait = 0; this.bang = 0; this.lookIn = 0; this.seen = false; this.act = o.act ?? 'idle'; this.looks = true; this.v = this.spin = this.pause = this.stoop = this.cock = this.away = this.stance = this.charge = 0; this.lash = 0; this.glance = this.atDoor = null; this.way = 0; this.yaw = o.yaw ?? atan2(q.x - p.x, q.z - p.z); this.air = null; this.g.mut?.tune(this); this.fig.visible = true; this.actor?.place(b.x, b.y, b.z, this.yaw); this.begin?.(o); this.pose(0);
   }
   vanish() { if (this.live) { this.g.cast?.ended(this); if (this.hunted) this.g.scares.escaped(this); } this.hunted = 0; this.live = false; this.mode = 'hidden'; this.fig.visible = false; this.fear = 0; this.aware = 0; this.sees = this.seen = false; for (const s of this.voices) this.g.sound.engine.set(s.v, 0, .3); this.voices = []; this.hushed?.(); this.g.sound.threat(0, null, this.id); this.prowl = null; }

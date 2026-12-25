@@ -12,14 +12,14 @@ const AFFAIRS = ['orgel', 'aloft', 'plunge', 'waltz', 'meet', 'crush', 'launch',
 export class First extends Affair {
   constructor(g, o) { super(g, o); this.home = o.at; this.did = new Set(); this.P = {}; this.D = null; }
   get busy() { return this.i > 0 && this.i < this.last; } get on() { return this.busy; }
-  get late() { const g = this.g; return !!g.story && (g.flag('powered') || g.flag('below') || g.flag('plaza')); }
-  // 첫 등장이 끝나기 전까지 이 몬스터는 다른 곳에 나오지 않는다 (cast.js, stalker.js, realm.js, carouselhaunt.js). 인형의 집까지 가 버렸으면 더 붙들지 않는다
-  get holds() { const g = this.g; return !!g.story && !this.over && !this.late && !g.has('key_factory'); }
+  get late() { const g = this.g; return !!g.story && (g.flag('below') || g.flag('plaza')); }
+  // 첫 등장이 끝나기 전까지 이 몬스터는 다른 곳에 나오지 않는다 (cast.js, stalker.js, realm.js, carouselhaunt.js). 끝내지 않으면 언제까지나 나오지 않는다 (debuts.js)
+  get holds() { const g = this.g; return !!g.story && !this.over; }
   // 분장실에서 직원 열쇠를 얻은 뒤부터
   get live() { const g = this.g; if (!g.story) return !!this.demo || !!this.solo && !AFFAIRS.some(k => g[k]?.demo) && this.foe === this.solo; return !this.late && g.act === 'ruin' && (g.has('key_staff') || !!g.state.got?.includes('key_staff')); }
   // 지금 시작해도 되는지: 다른 사건이 진행되고 있거나 막 끝났으면 기다린다
   get may() { const g = this.g; if (this.demo) return true; return this.live && !g.events?.ending && !g.mount && !g.opening && !this.crowded && !AFFAIRS.some(k => g[k] !== this && g[k]?.busy) && g.time > (g.metAt ?? -1e9) + HUNT.gap; }
-  resume() { const g = this.g; if (!g.story) return; if (this.fresh && (this.late || g.has('cutter') || g.state.got?.includes('cutter'))) { this.i = this.last; this.keep(); return; } this.i = this.s.i >= this.last - 2 ? this.last : 0; if (this.s.i !== this.i) { this.s.i = this.i; } }
+  resume() { const g = this.g; if (!g.story) return; if (this.late || this.fresh && (this.late || g.has('cutter') || g.state.got?.includes('cutter'))) { this.i = this.last; this.keep(); return; } this.i = this.s.i >= this.last - 2 ? this.last : 0; if (this.s.i !== this.i) { this.s.i = this.i; } }
   once(k, at, fn) { if (this.t >= at && !this.did.has(k)) { this.did.add(k); fn(); } }
   // 화면에 들어와 있는지
   eyed(r = 60) { const g = this.g, h = this.headAt(); return this.demo ? true : !g.hidden && this.m.d < r && (g.seen(h.x, h.y, h.z, .9) || g.seen(h.x, h.y - .7, h.z, .9)); }

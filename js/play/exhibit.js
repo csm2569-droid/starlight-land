@@ -24,8 +24,8 @@ export class Exhibit extends Affair {
   }
   get busy() { return this.i >= READY && this.i < DONE; } get on() { return this.i >= DARK && this.i < DONE; }
   // 열쇠를 이미 얻고 이 집을 떠난 이야기에서는 첫 등장을 새로 시작하지 않는다
-  get late() { const g = this.g; return !!g.story && (g.flag('powered') || g.flag('below') || g.flag('plaza')); }
-  get holds() { return !!this.g.story && !this.over && !this.late; }
+  get late() { const g = this.g; return !!g.story && (g.flag('below') || g.flag('plaza')); }
+  get holds() { return !!this.g.story && !this.over; }
   get key() { return this._key; } set key(v) { this._key = v; }
   get keyed() { const g = this.g; return !!g.story && (g.has('key_factory') || !!g.state.got?.includes('key_factory')); }
   // 오르골이 아직 열리지 않는지 (objects.js의 musicbox가 묻는다)
@@ -88,7 +88,7 @@ export class Exhibit extends Affair {
   // ── 매 프레임 ──
   update(dt) {
     const g = this.g; this.t += dt; if (this.demo) this.watch(dt); this.gear(dt); if (g.act === 'gala' || this.over && !this.demo) return; if (g.frozen) return; const p = g.player.body, d = hypot(p.x - O.x, p.z - O.z), m = this.m; if (this.late && this.i < DARK) { this.unpose(); this.i = DONE; this.keep(); return; }
-    if (this.i >= SHOWN && (!m || !m.live) && !(this.i === READY && !m)) return this.lost(); if (g.events?.ending) { while (this.i < DONE - 1) this.i++; return this.to(DONE); } if (this.i && this.i < DARK && d > 62 && !this.demo && !this.keyed) { this.unpose(); return this.back(UNSEEN, '떠남'); } if (this.i >= DARK && this.i < CHASE && d > 48 && !this.demo) { this.unpose(); this.quick = 1; return this.back(READY, '떠남'); }
+    if (this.i >= SHOWN && (!m || !m.live) && !(this.i === READY && !m)) return this.lost(); if (g.events?.ending) { while (this.i < DONE - 1) this.i++; return this.to(DONE); } if (this.i && this.i < DARK && d > 62 && !this.demo && !this.keyed) { this.unpose(); return this.i < READY ? this.back(UNSEEN, '떠남') : undefined; } if (this.i >= DARK && this.i < CHASE && d > 48 && !this.demo) { this.unpose(); this.quick = 1; return this.back(READY, '떠남'); }
     [this.arrive, this.shown, this.subtle, this.swapping, this.finished, this.dark, this.stare, this.hush, this.wake, this.down, this.chase, () => {}][this.i].call(this, dt, d);
   }
   unpose() { const m = this.m; this.unlit(); if (m) { const at = this.occ.indexOf('m'); if (at >= 0) this.occ[at] = null; this.free(); if (m.live && m.mode !== 'grab') m.vanish(); } this.m = null; this.moves = (this.moves ?? []).filter(q => q.who !== 'm'); }
@@ -98,7 +98,7 @@ export class Exhibit extends Affair {
   // 집에 들어서기 전, 보이지 않는 사이에 전시대에 세워 둔다
   arrive(dt, d) { const g = this.g; if (d > 46 && !this.demo || g.act === 'gala' || !this.holds && !this.demo) return; if (this.keyed) { this.i = READY - 1; return this.to(READY); } if (this.seat()) this.to(SHOWN); }
   seat(i = this.occ[FIRST] === null ? FIRST : this.empties()[0]) {
-    const g = this.g, m = this.foe; if (!m || g.evolve.on) return false; if (!m.ready) { if (m.failed && g.story) { this.i = DONE; this.keep(); } else m.load?.(); return false; } if (m.live) { if (m.hiddenAt(m.body) && !m.tracking) m.vanish(); return false; } const s = stand(i); if (!this.demo && !g.outOfView(s.x, s.y + 1.4, s.z)) return false; m.appear({ x: s.x, y: s.y, z: s.z }, 'idle', { life: 0, stage: 2, yaw: s.yaw }); m.limit = 1e6; m.staged = m.aboard = true; m.enter('aboard'); m.looks = false; m.posed = 1; m.stoop = 0; m.body.y = s.y; this.occ[i] = 'm'; this.mFrom = i; this.m = m; m.actor.p = m.actor.cur = { y: 0, x: .04, z: .02, tilt: -.12, P: [-.36, .8, .14], X: [.46, .84, .12] }; m.actor.update(.05, { ...m.body, yaw: s.yaw }, { d: 20 }); m.actor.update(.05, { ...m.body, yaw: s.yaw }, { d: 20 }); this.still(true); return true;
+    const g = this.g, m = this.foe; if (!m || g.evolve.on) return false; if (!m.ready) { if (m.failed && g.story) { this.i = DONE; this.keep(); } else m.load?.(); return false; } if (m.live) { if (m.hiddenAt(m.body) && !m.tracking) m.vanish(); return false; } const s = stand(i); if (!this.demo && !g.outOfView(s.x, s.y + 1.4, s.z)) return false; m.appear({ x: s.x, y: s.y, z: s.z }, 'idle', { debut: true, life: 0, stage: 2, yaw: s.yaw }); m.limit = 1e6; m.staged = m.aboard = true; m.enter('aboard'); m.looks = false; m.posed = 1; m.stoop = 0; m.body.y = s.y; this.occ[i] = 'm'; this.mFrom = i; this.m = m; m.actor.p = m.actor.cur = { y: 0, x: .04, z: .02, tilt: -.12, P: [-.36, .8, .14], X: [.46, .84, .12] }; m.actor.update(.05, { ...m.body, yaw: s.yaw }, { d: 20 }); m.actor.update(.05, { ...m.body, yaw: s.yaw }, { d: 20 }); this.still(true); return true;
   }
   shown(dt) { const p = this.g.player.body; if (!inside(p) && !this.demo) { this.t = min(this.t, 1); return; } if (this.t > SHOW.still || this.left < MISSION.length) this.to(SHIFT); }
   // 고개와 자세, 선 방향이 조금씩만 달라진다. 보고 있으면 아무것도 변하지 않는다

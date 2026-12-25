@@ -25,6 +25,17 @@ export const GAIT = {
   sheep:  { step: 7, all: 10, gain: [.55, .95], ref: [4.2, 6.5], gap: .06, late: .03, even: .8, floor: [.3, 1.2], more: [.22, .1], within: 14 },
   doll:   { step: 5, all: 11, gain: [.7, 1], ref: [3.6, 5.5], gap: .07, late: .045, even: .6, floor: [.14, 1.3], more: [.45, .3], within: 9 },
 };
+// 걸음마다 덧붙는 그 몬스터만의 소리 (gait_* 녹음). 래빗 = 발톱이 바닥을 긁음, 스타페이스 = 쇠 울림, 뭉치 = 땅이 꺼지는 저음, 빙글이 = 뒤틀린 태엽, 목화 = 긴 목과 관절의 마찰, 여럿이 = 부딪치는 작은 관절
+//   chance, gain = [걸을 때, 달릴 때] 붙는 비율과 크기   within = 들리는 거리(m)   late = 디딘 뒤 이만큼(초) 사이에   low = 가까이 왔을 때 바닥으로 전해지는 저음의 크기
+export const QUIRK = {
+  rabbit: { chance: [.55, .4], gain: [.6, .75], within: 34, late: [.05, .15], low: .6 },
+  star:   { chance: [1, 1],    gain: [.34, .5], within: 40, late: [0, 0],     low: .4 },
+  bear:   { chance: [1, 1],    gain: [.6, .9],  within: 46, late: [0, .02],   low: 1.1 },
+  clown:  { chance: [.4, .34], gain: [.45, .6], within: 32, late: [.02, .12], low: .32 },
+  sheep:  { chance: [.34, .26], gain: [.55, .7], within: 30, late: [.02, .1], low: .22 },
+  doll:   { chance: [.8, .65], gain: [.5, .7],  within: 20, late: [.01, .06], low: .14 },
+};
+const LOUD = [1.18, 1.32], REACH = 1.3; // 모든 발소리의 크기 [걸을 때, 달릴 때]와 들리는 거리의 배율
 for (const G of Object.values(GAIT)) { G.main = many(0, G.step); G.extra = many(G.step, G.all); }
 // 공간마다 발소리가 울리는 정도
 const RING = { outdoor: .4, alley: .8, room: .6, wood: .5, tile: .85, metal: .95, hall: 1.05, tent: .5, tunnel: 1.15, under: 1.05 };
@@ -44,7 +55,7 @@ export class Prowl {
     for (const m of L) {
       const p = m.prowl ??= { yaw: m.yaw, turn: 0, turned: -9, still: 0, steps: [], stepAt: -9, near: 0 }, dy = abs(atan2(sin(m.yaw - p.yaw), cos(m.yaw - p.yaw))); p.yaw = m.yaw; if (m.tracking) this.held[m.id] = this.t;
       p.turn = max(0, p.turn - dt * .35) + (dy < .6 ? dy : 0); if (dy > dt * .6) p.turned = this.t; if (m.pace > .12) p.still = 0; else p.still += dt;
-      if (p.still > .06 && p.steps.length) { for (const s of p.steps) if (!s.v.dead && s.end > this.e.t) this.e.set(s.v, 0, .12); p.steps = []; } // 멈추면 발소리도 그 자리에서 끊긴다
+      if (p.still > .06 && p.steps.length) { for (const s of p.steps) if (!s.v.dead && s.end > this.e.t) this.e.set(s.v, 0, .08); p.steps = []; } // 멈추면 발소리도 그 자리에서 끊긴다
       if (p.turn > 1 && m.pace < .3 && m.mode !== 'idle' && m.mode !== 'show') { p.turn = 0; this.fidget(m, .7); }
     }
   }
@@ -56,15 +67,18 @@ export class Prowl {
   tread(m, o) {
     const G = GAIT[m.id], g = this.g; if (!G || !m.live || m.mode === 'grab') return; if (!m.prowl) this.update(0); const p = this.place(m), d = m.d, settle = o.speed === .6; // 멈춘 뒤 발을 고쳐 디딘 것
     if (settle && this.t - p.turned > .7) return; if (!settle && p.still > .06) return; if (this.t - p.stepAt < G.gap) return; p.stepAt = this.t;
-    const top = m.k?.run ?? 5, slow = m.k?.walk ?? 1.2, run = m.mode === 'chase' ? max(.6, smooth(slow, top, o.speed)) : smooth(slow * 1.2, top, o.speed) * .8, W = this.weight(m) * (m.softly ?? 1), close = clamp(1 - d / 13), dolly = m.id === 'doll';
-    let k = mix(...G.gain, run) * (1 + close * .55) * mix(rnd(.45, 1.15), 1, G.even) * W * (settle ? .35 : 1) * (o.hand ? .7 : 1), late = rnd(0, G.late) * (run > .5 ? .5 : 1);
-    if (dolly) { if (m.mute) { if (d < 7.5 && this.t > p.near) { p.near = this.t + rnd(1.1, 3); this.rub(m, G, .8); } return; } if (m.mode !== 'chase') k *= mix(.05, 1, smooth(9, 4.5, d)); } // 여럿이는 가까워진 뒤에야 들린다
-    const at = { x: o.x, y: o.y + .1, z: o.z }; if (m.id === 'sheep' && m.mode !== 'chase' && d > 8 && Math.random() < .1) { const e = g.eye; at.x = mix(at.x, e.x, .4); at.z = mix(at.z, e.z, .4); } // 목화의 걸음은 가끔 있는 곳보다 가깝게 들린다
-    const s = { bus: 'foe', foe: true, ...at, ref: mix(...G.ref, run), tone: 420 + 12500 * Math.exp(-d / 15), send: RING[p.at.kind] ?? .6 }, a = g.shot('tread_' + m.id, { ...s, from: G.main, gain: k, rate: rnd(.95, 1.05), delay: late }); // 멀수록 고음이 먼저 사라져 둔탁해진다
-    if (a) { p.steps = p.steps.filter(q => q.end > this.e.t); p.steps.push(a); } this.note(m.id, settle ? 'settle' : run > .5 ? 'run' : 'step', m);
-    if (d < 24) g.shot(p.floor, { ...s, gain: G.floor[0] * k, rate: G.floor[1] * rnd(.94, 1.06), delay: late + .012 });
+    const top = m.k?.run ?? 5, slow = m.k?.walk ?? 1.2, run = m.mode === 'chase' ? max(.7, smooth(slow, top, o.speed)) : smooth(slow * 1.2, top, o.speed) * .8, W = this.weight(m) * (m.softly ?? 1), close = clamp(1 - d / 13), dolly = m.id === 'doll';
+    let k = mix(...G.gain, run) * mix(...LOUD, run) * (1 + close * .8) * mix(rnd(.45, 1.15), 1, G.even) * W * (settle ? .35 : 1) * (o.hand ? .7 : 1), late = rnd(0, G.late) * (run > .5 ? .5 : 1);
+    if (dolly) { if (m.mute) { k *= .8; if (d < 7.5 && this.t > p.near) { p.near = this.t + rnd(1.1, 3); this.rub(m, G, .8); } } else if (m.mode !== 'chase') k *= mix(.6, 1, smooth(16, 5, d)); } // 살금살금 올 때도 관절 소리는 먼저 들린다
+    const at = { x: o.x, y: o.y + .1, z: o.z };
+    const s = { bus: 'foe', foe: true, ...at, ref: mix(...G.ref, run) * REACH, tone: 480 + 13500 * Math.exp(-d / 13), send: (RING[p.at.kind] ?? .6) * mix(.75, 1.5, smooth(6, 30, d)) }, a = g.shot('tread_' + m.id, { ...s, from: G.main, gain: k, rate: rnd(.95, 1.05), delay: late }); // 멀수록 고음이 먼저 사라져 둔탁해진다
+    const keep = q => q && p.steps.push(q); p.steps = p.steps.filter(q => q.end > this.e.t); keep(a); this.note(m.id, settle ? 'settle' : run > .5 ? 'run' : 'step', m);
+    if (d < 32) keep(g.shot(p.floor, { ...s, gain: G.floor[0] * 1.35 * k, rate: G.floor[1] * rnd(.94, 1.06), delay: late + .012 }));
     if (m.id === 'clown' && !settle && Math.random() < .14) g.shot('tread_clown', { ...s, from: [1, 4, 6], gain: k * .6, delay: late + rnd(.09, .16) }); // 한 발을 두 번 딛는다
-    if (!settle && d < G.within && Math.random() < mix(...G.more, run)) this.flourish(m, G, s, d, run, W);
+    const Q = QUIRK[m.id], own = !settle && d < Q.within && Math.random() < mix(...Q.chance, run); // 가까울수록 몸무게가 바닥으로 전해진다. 저음은 벽을 넘어온다
+    if (!settle && d < 17) keep(g.shot('tread_low', { ...s, gain: Q.low * smooth(17, 3, d) * mix(.75, 1.25, run) * W, rate: rnd(.92, 1.08), tone: 520, delay: late, send: .2 }));
+    if (own) { keep(g.shot('gait_' + m.id, { ...s, y: s.y + (m.id === 'sheep' ? .9 : 0), gain: mix(...Q.gain, run) * (.6 + close * .6) * W, rate: m.id === 'star' ? 1 : rnd(.9, 1.1) * mix(1, 1.12, run), delay: late + rnd(...Q.late), tone: s.tone * 1.3 })); this.note(m.id, 'gait', m); }
+    else if (!settle && d < G.within && Math.random() < mix(...G.more, run)) this.flourish(m, G, s, d, run, W);
   }
   flourish(m, G, s, d, run, W) {
     const g = this.g, near = smooth(G.within, 3, d); if (m.id === 'doll') return this.rub(m, G, W); const k = { rabbit: .7, star: .1 + near * .55, bear: .4, clown: .34, sheep: .45 }[m.id] * W, up = { bear: 1.2, sheep: .8 }[m.id] ?? 0;
@@ -79,16 +93,20 @@ export class Prowl {
       clown: () => S(Math.random() < .5 ? 'clown_crack' : 'tread_clown', Math.random() < .5 ? { gain: .5, cut: 1 } : { gain: .5, cut: 0 }), sheep: () => { S('tread_sheep', { from: [7, 8, 9], gain: .6 }, 'chest'); if (Math.random() < .45) S('sheep_bell', { cut: 2, gain: .3, rate: rnd(.95, 1.1) }, 'chest'); }, doll: () => this.rub(m, GAIT.doll, k * .8) })[m.id]?.(); this.note(m.id, 'fidget', m);
   }
 
+  // 새로 알아본 것인지. 잠깐 가려졌다 다시 보인 것이나 쫓는 동안 계속 보이는 것은 아니다
+  fresh(m) { const now = this.t; return now - (this.last[m.id] ?? -99) >= PROWL.again && now - (this.held[m.id] ?? -99) >= PROWL.apart; }
   // ── 발견: 정말로 플레이어를 알아본 순간에만 brain.js의 spotted가 부른다 ──
-  alarm(m, force = false) {
-    const g = this.g, was = this.last[m.id] ?? -99, now = this.t; if (!force && (now - was < PROWL.again || now - (this.held[m.id] ?? -99) < PROWL.apart)) { this.note(m.id, 'again', m); return false; } const crowd = !force && now - max(-99, ...Object.entries(this.last).filter(([k]) => k !== m.id).map(q => q[1])) < PROWL.crowd; this.last[m.id] = now;
+  // 거의 동시에 여럿이 알아보면 더 급한(가까운) 쪽의 충격음 하나만 남기고, 나머지는 뒤늦은 목소리만 낸다
+  alarm(m, force = false, fresh = this.fresh(m)) {
+    const g = this.g, now = this.t; if (!force && !fresh) { this.note(m.id, 'again', m); return false; } let crowd = !force && now - max(-99, ...Object.entries(this.last).filter(([k]) => k !== m.id).map(q => q[1])) < PROWL.crowd; const L = this.lead; if (crowd && L && now - L.at < .3 && m.d < L.m.d - 3) { for (const s of L.s) if (s && !s.v.dead) this.e.set(s.v, 0, .05); crowd = false; } this.last[m.id] = now;
     const v = this.turnOf[m.id] = 1 - (this.turnOf[m.id] ?? 1), soft = comfort.gentle, b = m.body, o = { bus: 'alarm', vital: true, solid: false, fadeIn: soft ? .16 : .002 }, n = 'alarm_' + m.id;
-    if (!soft && !crowd) this.e.duck(.24, 2200, .55, 1.1); if (!crowd) g.shot(n, { ...o, cut: v, x: b.x, y: b.y + 1.2, z: b.z, wide: true, ref: 7, roll: .22, send: .6, gain: soft ? .5 : 1.05 }); // 충격은 방향을 지닌 채 어디서나 크게
-    m.sing(n, { ...o, cut: 2 + v, ref: 9, roll: .75, send: .8, gain: (soft ? .5 : { star: .62, bear: .85 }[m.id] ?? .85) }); this.note(m.id, crowd ? 'alarm-voice' : 'alarm', m); return true;
+    const s = []; if (!soft && !crowd) this.e.duck(.2, 1800, .6, 1.2); if (!crowd) s[0] = g.shot(n, { ...o, cut: v, x: b.x, y: b.y + 1.2, z: b.z, wide: true, ref: 7, roll: .22, send: .6, gain: soft ? .5 : 1.3 }); // 충격은 방향을 지닌 채 어디서나 크게
+    s[1] = m.sing(n, { ...o, cut: 2 + v, ref: 9, roll: .75, send: .8, gain: (soft ? .5 : { star: .7, bear: .95 }[m.id] ?? .95) * (crowd ? .6 : 1), delay: crowd ? .5 : 0 }); if (!crowd) this.lead = { m, s, at: now }; this.note(m.id, crowd ? 'alarm-voice' : 'alarm', m); return true;
   }
 
   // ── 추격 ──
-  start(m) { this.ending = undefined; if (m.mute || this.t - this.begun < PROWL.restart) return; this.begun = this.t; this.g.sound.director.sting('chase_in', m.body, comfort.gentle ? .45 : .8); this.note(m.id, 'start', m); }
+  start(m) { this.ending = undefined; if (m.mute || this.t - this.begun < PROWL.restart) return; this.begun = this.t; const go = () => m.live && this.g.sound.director.sting('chase_in', m.body, comfort.gentle ? .45 : .8); this.t - (this.last[m.id] ?? -99) < .6 ? this.g.after(.75, go) : go(); // 발견음의 충격이 지나간 뒤에 이어진다
+    this.note(m.id, 'start', m); }
   // 놓치거나 포기했을 때. 북이 멀어지고, 플레이어의 거친 숨이 남는다
   end(m) { if (this.all().some(q => q !== m && q.tracking)) return; this.ending = PROWL.letGo; this.from = { ...m.body }; this.who = m.id; }
   finish() { if (this.all().some(m => m.tracking) || this.g.frozen) return; const s = this.g.sound; s.director.sting('chase_out', this.from, .6); s.effort = max(s.effort, .8); this.note(this.who, 'end'); this.begun = min(this.begun, this.t - PROWL.restart); }

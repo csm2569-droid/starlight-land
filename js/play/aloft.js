@@ -32,7 +32,7 @@ export class Aloft extends First {
   sit() { const m = this.m, b = m.body, q = this.inCar(SEAT.x, FLOOR + SEAT.hip, SEAT.z); Object.assign(b, { x: q.x, y: q.y, z: q.z, vy: 0, grounded: true }); m.yaw = 0; m.v = m.spin = 0; m.moved = m.faced = true; m.act = 'watch'; if (m.actor) m.actor.sitK = 1; }
   seat() {
     const g = this.g, m = this.cast(); if (!m) return false; const p = g.player.body, i = round((-PI / 2 - this.V.turn - 2.25) / STEP_A); this.car = ((i % 20) + 20) % 20; const c = this.V.carAt(this.car); if (!this.demo && hypot(c.x - p.x, c.y - p.y, c.z - p.z) < 75 && !g.outOfView(c.x, c.y - 1.5, c.z)) return false;
-    m.appear({ x: c.x, y: c.y + FLOOR, z: c.z }, 'idle', { life: 0, stage: 2, yaw: 0 }); this.take(m); this.P = { k: 0, wp: 0, look: 0, up: .44, arm: 1.12, lean: 1 }; this.D = new Debut(m.actor, star, this.P); this.sit(); m.actor.neck = 0; for (let n = 0; n < 5; n++) m.actor.update(.05, { ...m.body, yaw: m.yaw }, { d: 60 }); return true;
+    m.appear({ x: c.x, y: c.y + FLOOR, z: c.z }, 'idle', { debut: true, life: 0, stage: 2, yaw: 0 }); this.take(m); this.P = { k: 0, wp: 0, look: 0, up: .44, arm: 1.12, lean: 1 }; this.D = new Debut(m.actor, star, this.P); this.sit(); m.actor.neck = 0; for (let n = 0; n < 5; n++) m.actor.update(.05, { ...m.body, yaw: m.yaw }, { d: 60 }); return true;
   }
   spin() { const W = this.wheel; if (W.guide === this.G && this.G) return true; if (W.dead || W.rider || W.i >= 0 || abs(W.w) > .001 || abs(W.goal) > 0 || this.g.mount) return false; this.G = W.guide = { v: 0, rate: .02 }; return true; }
   still() { if (this.wheel.guide === this.G) this.wheel.guide = null; this.G = null; this.wheel.goal = 0; }

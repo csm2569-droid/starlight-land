@@ -13,7 +13,7 @@ const ACTS = [['idle', '가만히'], ['watch', '알아봄'], ['walk', '걷기'],
 export class Gallery {
   constructor(game) {
     this.g = game; this.open = false; this.cache = {}; const b = $('zoo'), p = $('zooPanel'); b.hidden = false; b.onclick = () => this.toggle(); const row = (cls, list, fn) => { const r = document.createElement('div'); r.className = cls; for (const [id, name] of list) { const k = document.createElement('button'); k.textContent = name; k.dataset.id = id; k.onclick = () => fn(id); r.append(k); } return r; };
-    p.replaceChildren(this.whoRow = row('who', WHO, id => this.pick(id)), this.label = Object.assign(document.createElement('p'), { id: 'zooState' }), this.actRow = row('does', ACTS, id => this.do(id)), this.stageRow = row('does', STAGE, id => this.mutate(+id[1]))); this.studio = new Studio(game, this);
+    $('eerie').hidden = false; $('eerie').onclick = e => { if (game.frozen || this.studio.on || this.evo) return; game.haunt.next(); e.currentTarget.blur(); }; p.replaceChildren(this.whoRow = row('who', WHO, id => this.pick(id)), this.label = Object.assign(document.createElement('p'), { id: 'zooState' }), this.actRow = row('does', ACTS, id => this.do(id)), this.stageRow = row('does', STAGE, id => this.mutate(+id[1]))); this.studio = new Studio(game, this);
   }
   // 토끼 버튼: 관찰 화면을 연다. 이미 무언가 열려 있으면 닫는다
   toggle(v = !this.open && !this.studio.on && !this.studio.world) { const S = this.studio; if (!v) { if (S.on || S.world) S.open(false); return this.old(false); } if (this.g.frozen || this.evo || this.g.player.body.y < -90) return; this.old(false); S.open(true); S.pick(S.id ?? this.m?.id ?? 'rabbit'); }

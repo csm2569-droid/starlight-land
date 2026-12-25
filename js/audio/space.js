@@ -8,7 +8,7 @@ const CASTLE = D.BUILDINGS.find(b => b.id === 'castle_hall');
 const TENT = { x: 178, z: 20, r: 34, y: 4 }, CANOPY = { r: 15.4, y: 3 };
 const LANES = ['haunted_lane', 'haunted_back', 'shop_alley_e', 'shop_alley_e2', 'shop_alley_w', 'arcade_alley', 'back_lane_w', 'back_lane_e', 'dead_end_circus', 'dead_end_west', 'castle_back_west'];
 const METAL_ROOF = /factory|staff|containers|parking|backstage|train_shed|arcade_hall/, WOOD_FLOOR = /haunted|doll|train_station|shop_|main_|parade_|arcade_(gift|cafe|toy)|west_studio/;
-const METAL_FLOOR = /factory|garage|containers|backstage|train_shed/;
+const TILE_FLOOR = /restroom|firstaid|cafe|mart|arcade_hall|ticket|gate_office/, METAL_FLOOR = /factory|garage|containers|backstage|train_shed/;
 const THIN = new Set(D.FENCES.filter(f => f.style === 'iron' || f.style === 'rail').map(f => f.id));
 
 export class Space {
@@ -61,7 +61,7 @@ export class Space {
   puddle({ x, y, z }) { for (const [px, py, pz, r] of this.park.puddles) { const dx = (x - px) / 1.3, dz = (z - pz) / .85; if (dx * dx + dz * dz < r * r * .8 && Math.abs(py - y) < .6) return true; } return false; }
   // 발밑 재질: 콘크리트, 물웅덩이, 흙, 잔디, 금속, 나무, 실내 바닥
   ground(body, at) {
-    if (at.kind === 'under' || body.y < -4) return ['step_floor', 0]; if (at.b === CASTLE) { const r = at.room ?? roomAt(body.x, body.y + .5, body.z); return r?.wood ? ['step_wood', 1] : ['step_floor', 0]; } if (at.b) return WOOD_FLOOR.test(at.b.id) ? ['step_wood', 1] : METAL_FLOOR.test(at.b.id) ? ['step_metal', 0] : ['step_floor', 0]; if (this.puddle(body)) return ['step_puddle', 0]; if (/overpass|lookout|wheel|containers|loading/.test(body.surface ?? '')) return ['step_metal', 0]; if (/bridge|carousel|deck|platform/.test(body.surface ?? '') || Math.hypot(body.x, body.z) < 14) return ['step_wood', 1]; if (at.kind === 'tent') return ['step_dirt', 0];
+    if (at.kind === 'under' || body.y < -4) return ['step_floor', 0]; if (at.b === CASTLE) { const r = at.room ?? roomAt(body.x, body.y + .5, body.z); return r?.wood ? ['step_wood', 1] : ['step_tile', 0]; } if (at.b) return WOOD_FLOOR.test(at.b.id) ? ['step_wood', 1] : METAL_FLOOR.test(at.b.id) ? ['step_metal', 0] : TILE_FLOOR.test(at.b.id) ? ['step_tile', 0] : ['step_floor', 0]; if (this.puddle(body)) return ['step_puddle', 0]; if (/overpass|lookout|wheel|containers|loading/.test(body.surface ?? '')) return ['step_metal', 0]; if (/bridge|carousel|deck|platform/.test(body.surface ?? '') || Math.hypot(body.x, body.z) < 14) return ['step_wood', 1]; if (at.kind === 'tent') return ['step_dirt', 0];
     if (body.surface !== 'terrain') return ['step_stone', 0]; for (const [r, P] of this.roads) for (let i = 1; i < P.length; i++) if (segDist(body.x, body.z, P[i - 1], P[i])[0] < r.w / 2 + .2) return [r.kind === 'path' ? 'step_dirt' : 'step_stone', 0]; if (D.PLAZAS.some(p => p.kind === 'plot' && (p.r ? Math.hypot(body.x - p.x, body.z - p.z) < p.r : Math.abs(body.x - p.x) < p.w / 2 && Math.abs(body.z - p.z) < p.d / 2))) return ['step_dirt', 0]; return ['step_grass', 0];
   }
 }

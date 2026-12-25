@@ -524,40 +524,43 @@ def gut(q, v=7, n=1.1): return clip(layer((sub(q, v), 0, 1), (body(.6 + q * .4),
 def blow(parts, n, t=1.1): x = room(hp(layer(*parts), 34), .62, t); return fade(x[:, :int(n * SR)], .002, n * .5)
 def call(parts, n, t=.9): x = room(hp(layer(*parts), 90), .7, t); return fade(sat(x[:, :int(n * SR)], 1.6), .004, n * .4)
 def psal(k, r, n): return clip(rate(load(f'BowedPsaltery_{k}_Main_LongBow_rr1.wav', .35, 6), r), n, .004)
-@shot('alarm_rabbit', .9)
+# 발견음의 충격마다 덧입히는 한 겹: 어긋난 현을 한꺼번에 긁은 소리와 쇠가 터지는 소리. 음과 높이는 몬스터마다 다르다
+STAB = {'rabbit': ((('C4', 1), ('Fs4', 1.03), ('D4', .97)), 1.5, 4, 1.25), 'star': ((('C5', 1.4), ('Gs4', 1.62), ('C5', 1.49)), 1.5, 3, 1.7), 'bear': ((('C4', .5), ('D4', .47), ('Fs4', .42)), 1, 1, .62), 'clown': ((('C4', 1.26), ('Fs4', 1.33), ('Gs4', 1.12)), 1.6, 0, 1.45), 'sheep': ((('D4', .75), ('Gs4', .56), ('C5', .59)), 1.2, 2, .8), 'doll': ((('C5', 1.02), ('Fs4', 1.5), ('Gs4', 1.41)), 1.8, 4, 1.9)}
+def stab(id, k=0): ns, r, c, m = STAB[id]; return layer((jar(ns, r * (1 + .07 * k), 1.15, 5), 0, 1), (hp(sat(rate(drop0(pick_cut('clang', (c + k) % 5)), m), 3), 200)[:, :int(1.2 * SR)], 0, .9), (hp(crack(.18), 1000), 0, .6))
+@shot('alarm_rabbit', .97)
 def _():  # 북이 터지고, 젖은 천이 뒤집히고, 탈 속의 웃음이 짧게 뭉개진다
     lau = lambda k, a, b: helmet(sat(bend(pick_cut('laugh', k), lambda t: a - b * t), 3))
-    return [blow(((gut(.44), 0, 1), (crack(.25), 0, .3), (rate(pick_cut('rabbit_cloth', 2), 2.2), .02, .7), (rate(pick_cut('squeak', 6), .8), .06, .5)), 1.9), blow(((gut(.5, 5), 0, 1), (kick(7, 2, .6), .16, .8), (rate(pick_cut('rabbit_cloth', 4), 1.9), .03, .7), (rate(pick_cut('squeak', 9), .7), .1, .5)), 1.7),
+    return [blow(((stab('rabbit', 0), 0, .85), (gut(.44), 0, 1), (crack(.25), 0, .3), (rate(pick_cut('rabbit_cloth', 2), 2.2), .02, .7), (rate(pick_cut('squeak', 6), .8), .06, .5)), 1.9), blow(((stab('rabbit', 1), 0, .85), (gut(.5, 5), 0, 1), (kick(7, 2, .6), .16, .8), (rate(pick_cut('rabbit_cloth', 4), 1.9), .03, .7), (rate(pick_cut('squeak', 9), .7), .1, .5)), 1.7),
             call(((lau(5, 1.55, .5), .1, 1), (lau(3, .75, .2), .16, .6), (rate(load('Guiro_Fast_rr1_Mid.wav'), 1.3), .12, .3)), 1.6), call(((lau(6, 1.2, .55), .06, 1), (lau(4, .6, 0), .1, .7), (H_breath(1.5), .5, .5)), 1.5)]
 def H_breath(r): return helmet(rate(pick_cut('rabbit_breath', 1), r))
-@shot('alarm_star', .9)
+@shot('alarm_star', .97)
 def _():  # 쇠판 두 장이 맞부딪치고, 음정이 흔들리는 아주 높은 울림이 남는다
     g4, g3 = load('glass4_D5_Fast_1_Main.wav', 0, 3), load('glass3_As4_Fast_1_Main.wav', 0, 3); wob = lambda x, r, h: bend(x, lambda t: r * (1 + .035 * np.sin(t * h) + .02 * np.sin(t * h * 2.7)))
-    return [blow(((gut(.55, 5, .7), 0, .7), (rate(drop0(pick_cut('clang', 3)), 1.15), 0, 1), (rate(drop0(pick_cut('clang', 0)), 1.5), .012, .8), (hp(crack(.2), 1500), 0, .3)), 2, 1.5), blow(((gut(.6, 5, .7), 0, .7), (rate(drop0(pick_cut('clang', 2)), 1.3), 0, 1), (rate(drop0(pick_cut('clang', 1)), 1.25), .07, .8)), 1.9, 1.5),
+    return [blow(((stab('star', 0), 0, .85), (gut(.55, 5, .7), 0, .7), (rate(drop0(pick_cut('clang', 3)), 1.15), 0, 1), (rate(drop0(pick_cut('clang', 0)), 1.5), .012, .8), (hp(crack(.2), 1500), 0, .3)), 2, 1.5), blow(((stab('star', 1), 0, .85), (gut(.6, 5, .7), 0, .7), (rate(drop0(pick_cut('clang', 2)), 1.3), 0, 1), (rate(drop0(pick_cut('clang', 1)), 1.25), .07, .8)), 1.9, 1.5),
             call(((wob(g4, 1.9, 23), .04, .7), (wob(g4, 2.03, 17), .06, .6), (rate(pick_cut('squeak', 1), 2.1), .02, .4), *[(pick_cut('star_click', i % 3), .15 + i * (.13 - i * .009), .6) for i in range(7)], (pick_cut('star_noise', 3), .25, .4)), 1.9), call(((wob(g3, 2.4, 29), .03, .7), (wob(g3, 2.55, 21), .05, .6), (rate(pick_cut('squeak', 2), 1.9), .05, .4), (pick_cut('star_noise', 0), .2, .5), *[(pick_cut('star_click', i % 3), .1 + i * .07, .6) for i in range(6)]), 1.8)]
-@shot('alarm_bear', .95)
+@shot('alarm_bear', .97)
 def _():  # 땅이 한 번 꺼지고, 배 속에서 포효가 올라온다
     b2, b3 = load('Didgeridoo1_BarkDown2_Main.wav'), load('Didgeridoo1_Bark1_Main_rr3.wav')
-    return [blow(((gut(.33), 0, 1), (sub(.28), .09, .8), (rate(pick_cut('slam', 1), .6), 0, .6), (rate(pick_cut('rattle', 0), .7), .12, .16)), 2.3, 1.3), blow(((gut(.36), 0, 1), (gut(.3), .24, .9), (rate(pick_cut('slam', 0), .6), .24, .5)), 2.2, 1.3),
+    return [blow(((stab('bear', 0), 0, .85), (gut(.33), 0, 1), (sub(.28), .09, .8), (rate(pick_cut('slam', 1), .6), 0, .6), (rate(pick_cut('rattle', 0), .7), .12, .16)), 2.3, 1.3), blow(((stab('bear', 1), 0, .85), (gut(.36), 0, 1), (gut(.3), .24, .9), (rate(pick_cut('slam', 0), .6), .24, .5)), 2.2, 1.3),
             call(((sat(rate(b2, .62), 4), .12, 1), (sat(rate(pick_cut('bear_growl', 0), .95), 3), .15, .8), (rate(pick_cut('groan', 1), 1.5)[:, :int(1.8 * SR)], .2, .3)), 2.3), call(((sat(rate(b3, .55), 4), .1, 1), (sat(rate(b3, .47), 4), .48, 1), (sat(rate(pick_cut('bear_growl', 2), 1.05), 3), .3, .6)), 2.2)]
-@shot('alarm_clown', .9)
+@shot('alarm_clown', .97)
 def _():  # 신나던 가락이 한 음 만에 뚝 끊기고, 건반을 한꺼번에 누른 불협화음이 뒤틀린다
     T = lambda k, a, n: clip(rate(pick_cut('clown_tune', k)[:, int(a * SR):], 1.25), n, .004, .008)
     org = lambda ns, f, n: clip(lp(sum_pad([bend(load(f'RenOrgan_4foot_Room_{k}_rr1.wav', .02, 3), lambda t, i=i: (1 + .02 * i) * f(t)) for i, k in enumerate(ns)]), 4200), n, .003)
-    return [blow(((gut(.5, 5, .8), .2, 1), (rate(drop0(pick_cut('clown_crack', 1)), .9), .19, .7), (T(0, .5, .19), 0, .5)), 1.9), blow(((gut(.54, 5, .8), .14, 1), (rate(drop0(pick_cut('clown_crack', 2)), .8), .13, .8), (T(2, .9, .13), 0, .5)), 1.8),
+    return [blow(((stab('clown', 0), 0, .85), (gut(.5, 5, .8), .2, 1), (rate(drop0(pick_cut('clown_crack', 1)), .9), .19, .7), (T(0, .5, .19), 0, .5)), 1.9), blow(((stab('clown', 1), 0, .85), (gut(.54, 5, .8), .14, 1), (rate(drop0(pick_cut('clown_crack', 2)), .8), .13, .8), (T(2, .9, .13), 0, .5)), 1.8),
             call(((org(('C4', 'Fs3', 'D4', 'Gs3'), lambda t: 1.5 - .3 * min(1, t), 1.1), .2, .9), (org(('E4', 'As3'), lambda t: 2.1 + .5 * np.sin(t * 9), .8), .24, .5), (bend(pick_cut('clown_laugh', 2), lambda t: 1.3), .55, .7)), 1.9), call(((org(('D4', 'Gs3', 'E4', 'As3'), lambda t: 1.2 + .5 * t, .9), .14, .9), (rate(load('vibraslap_rr1.wav'), .8), .14, .4), (bend(pick_cut('clown_laugh', 0), lambda t: 1.7 - .5 * t)[:, :int(1.2 * SR)], .5, .6)), 1.8)]
 def sum_pad(xs): n = max(x.shape[1] for x in xs); o = np.zeros((1, n)); [np.add(o[:, :x.shape[1]], peak(x), out=o[:, :x.shape[1]]) for x in xs]; return o
-@shot('alarm_sheep', .9)
+@shot('alarm_sheep', .97)
 def _():  # 짧은 울음 하나. 뒤이어 방 전체가 낮게 우는 것 같은 저음이 번진다
     s = hp(load('mobs_sheep.ogg'), 180); d = load('Didgeridoo1_Sus2_Main.wav', 1.2, 6); w = lambda r, k: bend(s, lambda t: r * (1 + k * np.sin(t * 47)) * (1 - .1 * t)); swell = lambda r, n: (lambda x: x * np.minimum(1, np.arange(x.shape[1]) / SR / .3))(clip(lp(rate(d, r), 330), n, .01))
-    return [blow(((gut(.4, 5), 0, 1), (rate(drop0(load('Cowbell2_Normal_v2_rr1_Mid.wav')), .5), 0, .5), (swell(.5, 2), .08, 1), (swell(.53, 2), .1, .7)), 2.4, 1.9), blow(((gut(.45, 5), 0, 1), (rate(drop0(load('Cowbell1_Normal_v2_rr1_Mid.wav')), .44), 0, .5), (swell(.44, 1.9), .05, 1), (swell(.62, 1.6), .1, .6)), 2.3, 1.9),
+    return [blow(((stab('sheep', 0), 0, .85), (gut(.4, 5), 0, 1), (rate(drop0(load('Cowbell2_Normal_v2_rr1_Mid.wav')), .5), 0, .5), (swell(.5, 2), .08, 1), (swell(.53, 2), .1, .7)), 2.4, 1.9), blow(((stab('sheep', 1), 0, .85), (gut(.45, 5), 0, 1), (rate(drop0(load('Cowbell1_Normal_v2_rr1_Mid.wav')), .44), 0, .5), (swell(.44, 1.9), .05, 1), (swell(.62, 1.6), .1, .6)), 2.3, 1.9),
             call(((w(1.02, .05), .06, 1), (hp(clean(load('1-211527-A-20.wav', .4, 1.8)), 220), .12, .5), (rate(s, .55), .1, .5)), 1.5), call(((w(.82, .08), .04, 1), (hp(clean(load('4-185575-A-20.wav', .6, 2)), 220), .1, .5), (rate(s, .47), .08, .5)), 1.6)]
-@shot('alarm_doll', .9)
+@shot('alarm_doll', .97)
 def _():  # 관절이 한꺼번에 맞물리고, 서로 다른 목소리가 같은 순간에 숨을 들이켠다
     v = load('voices.mp3'); w = hp(load('whisper.mp3'), 700)
     def rattle(n, seed): q = np.random.default_rng(seed); t = 0; P = []; [P.append((rate(drop0(pick_cut('doll_clack', int(q.integers(6)))), q.uniform(.8, 1.7)), t := t + q.uniform(.012, .05), q.uniform(.4, 1))) for _ in range(n)]; return layer(*P)
     crowd = lambda a, rs, n: sum_pad([clip(rate(v[:, int((a + 1.7 * i) * SR):], r), n, .03) for i, r in enumerate(rs)])
-    return [blow(((gut(.58, 5, .7), 0, .9), (clip(rattle(12, 3), .8), 0, .9), (wood('Cajon_hit3_f_rr1.wav', .8), 0, .6)), 1.6), blow(((gut(.62, 5, .7), 0, .9), (clip(rattle(9, 8), .7), .05, .9), (wood('Cajon_hit3_f_rr1.wav', .7), 0, .6)), 1.5),
+    return [blow(((stab('doll', 0), 0, .85), (gut(.58, 5, .7), 0, .9), (clip(rattle(12, 3), .8), 0, .9), (wood('Cajon_hit3_f_rr1.wav', .8), 0, .6)), 1.6), blow(((stab('doll', 1), 0, .85), (gut(.62, 5, .7), 0, .9), (clip(rattle(9, 8), .7), .05, .9), (wood('Cajon_hit3_f_rr1.wav', .7), 0, .6)), 1.5),
             call(((crowd(1, (.62, 1.05, 1.5, .83), 1.1), .02, 1), (suck(w[:, int(2 * SR):int(4 * SR)], .3), 0, .6), *[(psal(k, r, 1.1), .05, .28) for k, r in (('C4', 1), ('Fs4', 1.02), ('Gs4', .97))]), 1.6), call(((crowd(5, (.7, 1.2, 1.38, .55), 1), .02, 1), (sat(w[:, int(7 * SR):int(8 * SR)], 3), .1, .4), *[(psal(k, r, 1), .04, .28) for k, r in (('D4', 1.01), ('Gs4', 1.03), ('C5', .96))]), 1.5)]
 # 추격의 시작: 빨려 들듯 차올라 북이 떨어진다. 추격의 끝: 북 하나가 멀어지고 긴 숨이 남는다
 @shot('chase_in', .85)
@@ -971,6 +974,92 @@ def _():  # 0 관람차가 삐걱이며 천천히 선다, 1 걸쇠가 풀리고 
 def save(name, x, kbps):
     x = np.asarray(x, np.float32); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(x.shape[0]), '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', os.path.join(OUT, name + '.mp3')], input=x.T.tobytes(), check=True)
 
+
+# ── 34차: 몬스터마다 다른 걸음의 버릇(gait_*), 가까이 왔을 때의 저음, 타일 바닥, 환경 점프스케어(play/haunt.js) ──
+def far_in(x): return x[:, ::-1]
+def mid(x, g=8): return eq(hp(x, 75), 650, g, .6)  # 휴대폰 스피커에서도 충격이 살도록 중간 음을 올린다
+def tone_down(x, a, b): return hp(lp(x, b), a)
+def bounce(f, gaps, g=1., k=.72):  # 떨어진 물건이 점점 잦아들며 튀는 소리. f(i) = i번째 부딪힘
+    t, P = 0, []
+    for i, d in enumerate(gaps): P.append((f(i), t, g * k ** i)); t += d
+    return P
+def jar(ns, r, n, d=3.): return clip(sat(sum_pad([rate(load(f'BowedPsaltery_{k}_Main_LongBow_rr1.wav', .35, 5), r * q) for k, q in ns]), d), n, .002, n * .75)  # 어긋난 현을 한꺼번에 긁은 불협화음
+@shot('tread_low', .95)
+def _(): return [clip(layer((heard(kick(7, 1 + i % 2, (.5, .44, .55, .47)[i], 260), 1.5, 70, 420), 0, 1), (lp(rate(pick_cut('slam', i % 2), .5), 240, 1), .004, .5)), .95, .002, .7) for i in range(4)]
+shot('step_tile')(lambda: [clip(layer((hp(st('floor', i, 1.16), 220), 0, 1), (hp(rate(drop0(load('wood_click_f_rr1.wav')), 1.5 + .1 * i), 900), .002, .4), (hp(st('stone', i, 1.45), 1200), .004, .35)), .4) for i in range(5)])
+@shot('gait_rabbit', .8)
+def _():  # 디딘 발을 끌며 발톱이 바닥을 긁는다
+    G = ['guiro_long.wav', 'Guiro_Slow_rr2_Mid.wav', 'guiro_superlong.wav', 'guiro_long2.wav']
+    return [fade(layer((tone_down(clip(rate(load(n), .5 + .05 * i), 1.1 + .2 * (i % 2)), 180, 3400), .05, .8), (lp(clip(rate(pick_cut('step_dirt', i), .32), 1), 1500), 0, .9), (tone_down(clip(rate(pick_cut('squeak', 6)[:, int(.3 * i * SR):], .42), .9), 200, 1800), .12, .28)), .02, .5) for i, n in enumerate(G)]
+@shot('gait_star', .75)
+def _():  # 구두 밑창의 쇠가 바닥에 울린다. 네 조각의 길이와 세기가 같다
+    return [fade(room(layer((hp(rate(drop0(pick_cut('clang', c)), r), 420), 0, .8), (rate(drop0(load('glock_soft_C5_02.wav')), .42 + .012 * i), .004, .5), (rate(drop0(load('Cowbell1_Normal_v2_rr1_Mid.wav')), .5 + .01 * i), 0, .5)), .6, .8)[:, :int(1.25 * SR)], .001, .95) for i, (c, r) in enumerate(((2, .92), (3, .9), (2, .97), (3, .95)))]
+@shot('gait_bear', .95)
+def _(): return [clip(layer((heard(kick(7, 1 + i % 2, .42 + .05 * i, 200), 1.7, 60, 360), 0, 1), (lp(wood('Cajon_hit1_fff_rr1.wav', .38 + .03 * i), 500), .006, .8), (lp(rate(pick_cut('rattle', i), .5), 1600), .09, .16), (lp(rate(pick_cut('rabbit_cloth', i), .5), 700), .1, .35)), 1.5, .002, 1) for i in range(3)]
+@shot('gait_clown', .75)
+def _():  # 태엽이 헛돌다 엉뚱하게 되감긴다
+    a, b = hp(load('Ratchet2_Fast_rr1_Mid.wav', .3, 4), 200), hp(load('Ratchet1_Slow_rr1_Mid.wav', .3, 4), 200)
+    F = [(a, lambda t: .5 + 2.6 * t), (b, lambda t: 1.9 - 3 * t), (a, lambda t: 1 + .9 * np.sin(t * 31)), (b, lambda t: .6 + 1.6 * (t % .17) / .17)]
+    return [clip(layer((bend(x, f)[:, :int(.62 * SR)], 0, .8), (rate(drop0(pick_cut('clown_crack', i % 3)), .8 + .1 * i), .02 + .07 * i, .7), (bend(pick_cut('squeak', 8 + i % 2), lambda t: 1.3 - 1.1 * t), .1, .3)), .62, .004, .25) for i, (x, f) in enumerate(F)]
+@shot('gait_sheep', .7)
+def _():  # 긴 목의 마디가 하나씩 밀리며 마른 가죽과 뼈가 쓸린다
+    return [fade(layer((tone_down(bend(pick_cut('squeak', c), lambda t, r=r: r * (.55 + .5 * np.sin(t * 2.4) ** 2)), 170, 2400)[:, :int(1.6 * SR)], .05, .7), *[(rate(drop0(load(f'wood_click3_vl{1 + j % 2}.wav')), .5 + .07 * j), .12 + j * (.23 - .018 * j), .55 - .06 * j) for j in range(5)], (lp(RUB(i, .42), 1800)[:, :int(1.5 * SR)], 0, .4)), .05, .6) for i, (c, r) in enumerate(((1, .6), (2, .52), (7, .58), (0, .66)))]
+@shot('gait_doll', .75)
+def _():  # 작은 관절 여럿이 제각각 부딪친다
+    q = np.random.default_rng(34); N = ['Claves1_Hit_v2_rr1_Mid.wav', 'Claves2_Hit_v1_rr1_Mid.wav', 'wood_click2_mp.wav', 'wood_click3_vl1.wav', 'glock_soft_G5_01.wav']; out = []
+    for n in (3, 4, 2, 5, 3): t, P = 0, []; [P.append((clip(rate(drop0(load(N[int(q.integers(5))])), q.uniform(.7, 1.7)), .22), t := t + q.uniform(.015, .13), q.uniform(.35, 1))) for _ in range(n)]; out.append(hp(layer(*P), 240)[:, :int((t + .3) * SR)])
+    return out
+# 떨어지는 물건. 첫 순간이 가장 크고 날카롭다
+@shot('fall_glass', .97)
+def _():  # 액자와 병: 유리가 깨지고 조각이 흩어진다
+    q = np.random.default_rng(5); T = ['glock_loud_C7_01.wav', 'glock_loud_Gs6_01.wav', 'glock_loud_C6_01.wav', 'glass4_D5_Fast_1_Main.wav']; sh = lambda: clip(hp(rate(drop0(load(T[int(q.integers(4))], 0, 1.2)), q.uniform(1.5, 3.4)), 1400), q.uniform(.05, .3), .0006)
+    def one(w): return fade(room(layer((sat(hp(rate(drop0(pick_cut('clang', 2)), 2.1), 700), 4), 0, .9), (crack(.3), 0, .9), (wood('Cajon_hit3_f_rr1.wav', w), 0, .8), (sat(sum_pad([sh() for _ in range(9)]), 3), 0, 1), *[(sh(), .02 + .9 * q.random() ** 2, q.uniform(.15, .6)) for _ in range(34)]), .8, .5)[:, :int(1.9 * SR)], .0006, .8)
+    return [one(w) for w in (.9, .7, 1.05)]
+@shot('fall_wood', .97)
+def _():  # 나무 상자와 선반 물건
+    return [fade(room(layer(*bounce(lambda i, k=k: clip(layer((wood(('Cajon_hit1_fff_rr1.wav', 'Cajon_hit3_f_rr1.wav')[(i + k) % 2], .72 + .1 * k + .12 * i), 0, 1), (rate(drop0(pick_cut('slam', 1)), .95 + .15 * i), 0, .8 if i < 1 else .2), (hp(crack(.2), 900), 0, .7 if i < 1 else 0), (wood('Claves1_Hit_v3_rr1_Mid.wav', .5 + .1 * i), .004, .5)), .7), g)), .75, .5)[:, :int(1.8 * SR)], .0008, .5) for k, g in enumerate(((.24, .15, .1, .07), (.31, .12, .08, .05, .04), (.2, .2, .11)))]
+@shot('fall_metal', .97)
+def _():  # 양철통, 쟁반, 공구
+    return [fade(room(layer(*bounce(lambda i, k=k: clip(layer((rate(drop0(pick_cut('clang', (k + i) % 5)), 1.15 + .2 * i + .1 * k), 0, 1), (rate(drop0(load(f'Cowbell{1 + k % 2}_Normal_v2_rr1_Mid.wav')), 1.1 + .15 * i), 0, .6), (hp(crack(.15), 1500), 0, .7 if i < 1 else 0), (rate(pick_cut('rattle', i % 4), 1.1), .02, .35)), 1.1, .0008), g)), .8, .9)[:, :int(2.4 * SR)], .0008, .9) for k, g in enumerate(((.27, .19, .13, .1, .07), (.36, .2, .12, .08), (.22, .16, .16, .1, .06, .05)))]
+@shot('roll', .6)
+def _():  # 0 쇠붙이가 구르다 멎는다, 1 나무 조각이 구른다, 2 유리병이 구른다
+    F = [('Cowbell1_Muted_v2_rr1_Mid.wav', 1.6), ('Claves2_Hit_v1_rr1_Mid.wav', .8), ('glock_soft_G6_01.wav', .8)]; out = []
+    for n, r in F: q = np.random.default_rng(len(out)); t, P = 0, []; [P.append((clip(rate(drop0(load(n)), r * q.uniform(.92, 1.1)), .16), t := t + .075 + .011 * i, max(.08, .8 - .034 * i) * q.uniform(.6, 1))) for i in range(18)]; out.append(fade(layer(*P, (tone_down(clip(rate(load('guiro_superlong.wav'), .5), 2.2), 200, 1600), 0, .25)), .01, .5))
+    return out
+@shot('door_boom', .97)
+def _():  # 문이 틀을 때린다: 묵직한 충격, 뒤늦게 떨리는 경첩과 문고리
+    return [fade(room(mid(layer((drop0(pick_cut('slam', k % 2)), 0, 1), (sub(.42 + .05 * k), 0, .5), (wood('Cajon_hit1_fff_rr1.wav', .8), 0, .8), (hp(crack(.25), 500), 0, .7), (rate(pick_cut('rattle', 4 + k % 2), .8), .05, .5), (rate(pick_cut('squeak', 8 + k % 2), .7), .22, .22))), .7, 1.1)[:, :int(2.3 * SR)], .0008, 1.2) for k in range(3)]
+@shot('cabinet', .95)
+def _():  # 0, 1 문짝이 벌컥 열린다: 녹슨 경첩 뒤의 쇠 부딪힘. 2~4 안에서 흔들린다. 5 문짝이 도로 닫힌다
+    op = [fade(room(layer((hp(rate(pick_cut('squeak', c)[:, :int(.9 * SR)], 2.3), 350), 0, .55), (rate(drop0(pick_cut('clang', m)), 1.05), .2, 1), (rate(drop0(pick_cut('slam', 1)), 1.4), .2, .8), (jar((('C4', 1), ('Fs4', 1.02)), 1.9, .8), .2, .5), (rate(pick_cut('rattle', 1), .9), .3, .5), (rate(pick_cut('squeak', c), .8), .5, .35)), .7, .7)[:, :int(2 * SR)], .001, .8) for c, m in ((3, 1), (7, 4))]; op = [mid(x) for x in op]
+    sh = [clip(layer(*[(rate(drop0(pick_cut(('rattle', 'lock')[j % 2], (0, 2)[j % 2])), .8 + .1 * j), .11 * j + .02 * (j % 3), 1 - .1 * j) for j in range(n)], *[(wood('Cajon_hit3_f_rr1.wav', .9 + .06 * j), .11 * j, .7) for j in range(n)]), .18 + .11 * n + .2) for n in (3, 5, 4)]
+    return op + [mid(x) for x in sh] + [clip(layer((hp(rate(pick_cut('squeak', 3), 1.6), 300)[:, :int(.3 * SR)], 0, .4), (rate(drop0(pick_cut('slam', 1)), 1.5), .26, 1), (rate(drop0(pick_cut('clang', 4)), 1.2), .26, .5)), 1.3)]
+@shot('hollow', .85)
+def _():  # 캐비닛 안쪽에서 난다: 0 숨이 거꾸로 빨린다, 1 태엽이 혼자 돈다, 2 여럿이 속삭이다 끊긴다
+    w, v = load('whisper.mp3'), load('voices.mp3'); return [fade(helmet(layer((far_in(rate(pick_cut('sheep_breath', 1), 1.3)), 0, 1), (rate(v[:, int(2 * SR):int(5 * SR)], .45), .3, .7))), .05, .1)[:, -int(2.4 * SR):], fade(helmet(layer((bend(hp(load('Ratchet1_Fast_rr1_Mid.wav', .3, 4), 160), lambda t: .8 + .7 * np.sin(t * 3)), 0, 1), (rate(pick_cut('tine', 1), .5), .5, .6), (rate(pick_cut('tine', 2), .53), .52, .6))), .02, .4)[:, :int(2.2 * SR)], fade(helmet(sat(layer((w[:, int(1 * SR):int(3.2 * SR)], 0, 1), (rate(w[:, int(4 * SR):int(7 * SR)], 1.3), .1, .8), (rate(v[:, int(1 * SR):int(4 * SR)], 1.4), .1, .5)), 3)), .02, .01)[:, :int(1.9 * SR)]]
+@shot('shortout', .95)
+def _():  # 전등이 나간다: 불꽃이 튀고 낮은 진동이 남는다
+    m = load('motor.mp3', 1, 9); hum = lambda r, n: clip(hp(sat(eq(rate(m, r), 110 * r, 10, 2), 9), 110), n, .01, n * .7)
+    return [fade(room(layer((sat(crackle(.5, 60 + i, 150), 6), 0, 1), (rate(drop0(pick_cut('switch', i % 3)), .6), 0, .8), (hp(crack(.2), 1200), 0, .7), (hum(1.1 + .2 * i, 1.9), .03, .4), (sat(crackle(1.2, 70 + i, 26), 4), .4, .4)), .7, .6)[:, :int(2.3 * SR)], .0008, 1) for i in range(3)]
+@shot('toy_wrong', .85)
+def _():  # 귀여운 가락과 전혀 맞지 않는 음이 함께 울린다
+    T = lambda k, r, w: bend(pick_cut('clown_tune', k), lambda t: r * (1 + w * np.sin(t * 6)) * (1 - .06 * t)); return [fade(sat(room(layer((T(k, a, .02), 0, 1), (T(k, a * 1.06, .05), .03, .8), (jar(j, .75, 2.4, 2), .5, .35), (rate(pick_cut('laugh', 4), .7), 1.1, .3)), .5, .4), 1.8)[:, :int(3.2 * SR)], .004, .5) for k, a, j in ((1, 1.2, (('C4', 1), ('D4', .96))), (2, .8, (('Gs4', .7), ('D4', 1))), (3, 1.4, (('Fs4', 1), ('C5', .74))))]
+@shot('tv_burst', .95)
+def _():  # 잡음이 터지고 늘어진 목소리가 섞인다
+    r, v = load('radio.mp3', 0, 4), load('voices.mp3'); r = np.concatenate([r, r[:, ::-1]], 1); L = pick_cut('laugh', 6)
+    def one(i): n = 3.1 + .4 * i; x = clip(r[:, int(.4 * i * SR):], n, .0008, .03); g = np.repeat(np.random.default_rng(i).choice([1, 1, 1, .25, .05], int(n * 14) + 1), SR // 14 + 1)[:x.shape[1]]; return clip(layer((sat(hp(x, 300) * signal.convolve(g, np.hanning(200) / 100, 'same'), 3), 0, 1), (eq(sat(bend(v[:, int((1 + 2 * i) * SR):], lambda t: 1.15 - .8 * min(1, t / 2.4) + .12 * np.sin(t * 19)), 4), 1500, 8, 1)[:, :int(2.4 * SR)], .25, .8), (sat(rate(L, .6), 4), 1.4, .4), (rate(drop0(pick_cut('switch', 2)), .7), 0, .8)), n, .0008, .02)
+    return [one(0), one(1)]
+@shot('ride_wake', .97)
+def _():  # 거대한 기계가 갑자기 깨어난다: 접점이 물리고, 축이 끌리고, 바닥이 떤다
+    m, g = load('motor.mp3', 0, 12), load('gears.mp3', 0, 14); return [fade(room(mid(layer((sub(.32), 0, .6), (rate(drop0(pick_cut('clang', c)), .55), 0, 1), (rate(drop0(pick_cut('switch', 2)), .4), 0, .7), (bend(lp(m, 900), lambda t: .22 + .5 * min(1, t / 2.6))[:, :int(5 * SR)], .15, .9), (bend(g, lambda t: .2 + .42 * min(1, t / 3))[:, :int(4.8 * SR)], .3, .7), (rate(pick_cut('groan', k)[:, :int(4 * SR)], .8), .4, .8), (sub(.26), .9, .4), (sub(.28), 1.7, .3))), .6, 1.4)[:, :int(5.2 * SR)], .001, 1.8) for c, k in ((1, 0), (4, 2))]
+@shot('crash_far', .97)
+def _():  # 등 뒤의 커다란 쇠 부딪힘
+    return [fade(room(layer((rate(drop0(pick_cut('clang', c)), r), 0, 1), (rate(drop0(pick_cut('clang', (c + 2) % 5)), r * 1.19), .05, .8), (mid(rate(drop0(pick_cut('slam', 1)), .8)), 0, .6), (sub(.38), 0, .3), (rate(pick_cut('rattle', 0), .7), .25, .5), (rate(drop0(pick_cut('clang', 3)), r * 1.5), .55, .4)), .85, 1.8)[:, :int(3.4 * SR)], .001, 1.9) for c, r in ((1, .62), (0, .7), (4, .55))]
+@shot('in_wall', .85)
+def _():  # 천장과 벽 안쪽: 0 무언가 길게 끌린다, 1 빠르게 기어간다, 2 세 번 긁는다, 3 안에서 몸으로 받는다
+    q = np.random.default_rng(9); M = lambda x, f=1500: tone_down(x, 90, f); s = rate(load('guiro_superlong.wav'), .33); d = [lp(rate(pick_cut('step_dirt', i), .5), 1200) for i in range(4)]
+    run = layer(*[(rate(wood('Cajon_hit3_mp_rr1.wav', 1), q.uniform(.9, 1.3)), .085 * i + q.uniform(0, .02), q.uniform(.4, 1) * (1 - i / 30)) for i in range(22)], (M(rate(load('guiro_long2.wav'), .8), 2200), .1, .5)); run = mid(run, 12); claw = layer(*[(M(clip(rate(load('Guiro_Med_rr1_Mid.wav'), .55 + .05 * i), .5), 3000), .62 * i, 1 - .1 * i) for i in range(3)])
+    return [fade(M(layer((s[:, :int(3 * SR)], 0, .8), (d[0], .1, .9), (d[1], 1, .8), (d[2], 1.9, .8), (lp(rate(pick_cut('groan', 2), 1.1), 700)[:, :int(3 * SR)], 0, .5))), .2, .8), clip(M(run), 2.3), clip(claw, 2), clip(M(layer((sub(.5), 0, .8), (wood('Cajon_hit1_fff_rr1.wav', .5), 0, 1), (rate(pick_cut('board', 1), .7), .1, .5), (rate(pick_cut('rattle', 1), .6), .08, .3)), 1900), 1.4)]
 
 def make(name):
     if name in LOOPS:

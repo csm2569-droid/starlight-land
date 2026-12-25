@@ -30,3 +30,4 @@
 회전목마의 노래는 저작권이 없는 옛 곡 '작은 별'의 가락을 오르골 녹음으로 다시 연주한 것입니다. 광대 '빙글이'의 노래는 저작권이 없는 옛 곡 'Pop Goes the Weasel'의 가락을 오르간과 글로켄슈필 녹음으로 연주했습니다.
 정상일 때의 공원 음악은 저작권이 없는 옛 곡(Daisy Bell, 작은 별, The Entertainer, 아름답고 푸른 도나우)의 가락을 VCSL의 오르간과 글로켄슈필 녹음으로 다시 연주한 것입니다.
 래빗의 오르골 곡(orgel)과 스타페이스의 자장가(wheel_lull)는 이 게임을 위해 새로 지은 가락을 VCSL의 글로켄슈필과 유리잔 녹음으로 이어 붙인 것입니다.
+몬스터마다의 몸소리(gait_*), 타일 발소리(step_tile), 환경 점프스케어의 소리(fall_*, roll, door_boom, cabinet, hollow, shortout, toy_wrong, tv_burst, ride_wake, crash_far, in_wall)는 위에 적은 녹음들을 자르고 겹쳐 만든 것입니다.

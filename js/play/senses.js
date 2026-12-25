@@ -19,7 +19,7 @@ export const SENSES = {
 export const HOLD = { dark: .6, fov: 1.75, still: .8 }; // 쫓는 중: 어두운 곳에서 줄어드는 비율, 시야각이 넓어지는 정도, 가만히 있는 플레이어를 볼 때의 비율
 // 발소리가 들리는 거리(m)와 바닥에 따른 배수. index.js의 step이 쓴다
 export const NOISE = { quiet: 2.2, walk: 7, run: 24, door: 13, slam: 26, toss: 24 };
-export const FLOOR = { step_grass: .55, step_dirt: .75, step_floor: .95, step_stone: 1, step_wood: 1.3, step_metal: 1.6, step_puddle: 1.75 };
+export const FLOOR = { step_grass: .55, step_dirt: .75, step_floor: .95, step_tile: 1.1, step_stone: 1, step_wood: 1.3, step_metal: 1.6, step_puddle: 1.75 };
 const RAIN = .88, THUNDER = .3; // 바깥의 빗소리와 천둥이 다른 소리를 가리는 정도
 const through = { skip: c => c.id === 'play' || c.type === 'cyl' && c.r < .12 };
 

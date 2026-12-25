@@ -22,6 +22,8 @@ export class Orgel extends First {
   constructor(g) { super(g, { key: 'orgel', who: 'rabbit', states: STATES, back: BACK, steps: STEPS, label: '래빗 첫 등장', at: { x: 0, y: DECK, z: 0 } }); this.dim = g.air.dimmer(e => hypot(e.x, e.z) < 15 && e.y > 3); this.glow = 1; this.tune = g.loop('orgel', { bus: 'machine', ref: 10, roll: 1.05, send: .6, solid: false, vary: 0, whole: true }).at(0, 7.6, 0); this.lamps = null; this.bar(); this.resume(); }
   get C() { return this.g.carousel; }
   get chasing() { return this.i === CHASE; }
+  // 회전목마에 전기가 들어온 예전 저장에서는 감전 사건(waltz.js)과 겹치므로 시작하지 않는다. 지금은 첫 등장을 봐야 퓨즈를 끼울 수 있다 (objects.js의 fusebox)
+  get late() { return super.late || !!this.g.story && !!this.g.flag('powered'); }
   get ang() { const M = this.C.M; return M.angle ? M.angle(this.mount) : this.mount.def.a + M.rot; }
   get pa() { const p = this.g.player.body; return atan2(p.x, p.z); }
 
@@ -30,7 +32,7 @@ export class Orgel extends First {
   // 플레이어에게서 가장 먼, 가운데 기둥 뒤쪽의 말에 앉아 있다. 돌아 나오면서 처음 보인다
   seat() {
     const g = this.g, C = this.C, m = this.cast(); if (!m) return false; const p = g.player.body, far = hypot(p.x, p.z); this.mount = C.M.mounts.filter(q => HORSE.has(q.def.kind) && !q.free).sort((x, y) => abs(wrap(C.M.angle?.(y) ?? y.def.a + C.M.rot - this.pa)) - abs(wrap((C.M.angle?.(x) ?? x.def.a + C.M.rot) - this.pa)))[0]; const q = C.M.at(this.mount); if (!this.demo && far < 46 && !g.outOfView(q.x, q.y + 2.6, q.z)) return false;
-    m.appear({ x: q.x, y: q.y + 1, z: q.z }, 'idle', { life: 0, stage: 2, yaw: q.yaw }); this.take(m); const a = m.actor; this.P = { side: -1, look: 0, eyes: 0, tilt: 0, k: 0, wp: 0, drop: .66, wide: .54 }; this.D = new Debut(a, rabbit, this.P); this.D.yaw = 0; a.wv = 0; this.hold(); for (let i = 0; i < 5; i++) a.update(.05, { ...m.body, yaw: m.yaw }, { d: 20 }); return true;
+    m.appear({ x: q.x, y: q.y + 1, z: q.z }, 'idle', { debut: true, life: 0, stage: 2, yaw: q.yaw }); this.take(m); const a = m.actor; this.P = { side: -1, look: 0, eyes: 0, tilt: 0, k: 0, wp: 0, drop: .66, wide: .54 }; this.D = new Debut(a, rabbit, this.P); this.D.yaw = 0; a.wv = 0; this.hold(); for (let i = 0; i < 5; i++) a.update(.05, { ...m.body, yaw: m.yaw }, { d: 20 }); return true;
   }
   // 회전목마를 저절로 돌린다. 배전함과 전원은 건드리지 않는다
   run() { const C = this.C; if (this.job && C.job === this.job) return true; if (C.job || C.riding || C.testing || C.w && !this.v) return false; C.haunt.clear(); this.v = this.v || 0; this.job = C.drive({ sec: 1e9, music: 0, steer: dt => this.steer(dt) }); return true; }

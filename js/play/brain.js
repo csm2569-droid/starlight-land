@@ -18,7 +18,7 @@ export class Hunter extends Monster {
     this.stage = o.stage ?? 2; this.life = 0; this.hurtBy = this.seatOf = null; this.role = o.role ?? null; this.limit = o.life ?? (1 + (this.wild ?? 0) * .3) * rnd(110, 175) * (this.stage === 1 ? .7 : 1); this.eyes.reset(); this.eyes.aware = o.aware ?? 0; this.home = { x: this.body.x, y: this.body.y, z: this.body.z }; this.mem = this.goal = this.via = this.fresh = null; this.halt(); this.ban.clear(); this.hunts = 0; this.lastSaw = -9; this.leads = 0; this.fixed = this.nose = false; this.fake = null; this.noReach = -99; this.peer = 0; this.staredFor = 0; this.trace = [[0, this.mode]]; if (this.tracking) { const q = this.g.player.body; this.mem = { x: q.x, y: q.y, z: q.z, vx: 0, vz: 0 }; this.blocked = 0; } this.scan = 0; this.swing = 0; this.swingIn = 0; this.head = this.yaw; this.for = rnd(3, 8); this.sees = false; this.fuel = 1; this.start?.(o);
   }
   vanish() { this.unseat(); this.act2 = this.air = null; this.fleeing = 0; const w = this.actor?.wreck; if (w) { w.limp = w.tremor = w.spark = 0; w.lying = 0; } this.halt(); this.roar.set(0, .5); this.g.sound.hunt(0, 0, false, this.id); if (this.tracking && this.mode === 'chase') this.g.prowl.end(this); super.vanish(); }
-  enter(mode, o = {}) { const was = this.mode; this.mode = mode; this.t = 0; this.halt(); this.stuck = 0; this.veer = 0; this.giveUp = false; this.fixed = false; this.stoop = 0; if (mode !== 'back') this.fake = null; if (mode !== 'patrol') this.nose = false; if (mode !== 'probe') this.hunch = null; Object.assign(this, o); if (was === 'perch') this.unseat(); this.trace.push([+this.life.toFixed(1), mode]); if (this.trace.length > 60) this.trace.shift(); this.shift?.(mode); if (mode === 'chase') this.g.prowl.start(this); else if (was === 'chase') this.g.prowl.end(this); }
+  enter(mode, o = {}) { const was = this.mode; this.mode = mode; this.t = 0; this.halt(); this.stuck = 0; this.veer = 0; this.giveUp = false; this.fixed = false; this.stoop = 0; this.brace = 0; if (mode !== 'back') this.fake = null; if (mode !== 'patrol') this.nose = false; if (mode !== 'probe') this.hunch = null; Object.assign(this, o); if (was === 'perch') this.unseat(); this.trace.push([+this.life.toFixed(1), mode]); if (this.trace.length > 60) this.trace.shift(); this.shift?.(mode); if (mode === 'chase') this.g.prowl.start(this); else if (was === 'chase') this.g.prowl.end(this); }
   halt() { if (this.job) this.g.nav.cancel(this.job); this.job = this.path = this.dest = null; this.noWay = false; this.straightIn = 0; }
   get calm() { return !!CALM[this.mode]; }
   get tracking() { return this.mode === 'chase' || this.mode === 'spot'; }
@@ -78,16 +78,19 @@ export class Hunter extends Monster {
 
   // ── 발견: 한 번 굳었다가 덮친다 ──
   // 멀리서 알아보면 곧장 덤비지 않고 거리를 둔 채 따라오기도 한다 (tail). 그때는 발견음도 나지 않는다
+  // 발견음과 추격은 같은 순간에 시작한다(pounce). 처음 만났을 때는 소리 없이 바라보다가(spot) 덮치기도 하는데, 그때는 덮치는 순간에 난다
   spotted(now = false) {
     if (this.tracking || !this.live || this.mode === 'leave' || this.mode === 'hurt' || this.mode === 'held' || this.mode === 'evolve' || this.mode === 'lured' || this.mode === 'aboard') return; const g = this.g, p = g.player.body, d = this.d; this.mem = { x: p.x, y: p.y, z: p.z, vx: 0, vz: 0 }; this.lastSaw = this.life; this.eyes.aware = 1.1; this.goal = this.via = null; this.leads = 0;
     if (!now && this.mode !== 'tail' && this.mode !== 'search' && d > 17 && this.trick('tail')) { this.lost = 0; this.eyed = 0; return this.enter('tail', { for: rnd(22, 45), gap: rnd(...this.H.gap) * (g.sound.space.building(this.body) ? .6 : 1), nerve2: rnd(...this.H.nerve), looked: 0 }); }
-    const again = this.hunts++; this.enter('spot', { for: max(.4, this.k.spot * (again ? .5 : 1) * (this.stage === 1 ? 1.25 : 1)) }); this.fixate = !now && !again && d > 9 && this.trick('stare') ? rnd(1.8, 4.5) : 0;
-    g.prowl.alarm(this); if (!again) { g.flick = .4; g.warnRun(this.cry); } this.seen1?.(again);
+    const again = this.hunts++, brace = max(.4, this.k.spot * (again ? .5 : 1) * (this.stage === 1 ? 1.25 : 1)), cue = g.prowl.fresh(this); this.fixate = !now && !again && d > 9 && this.trick('stare') ? rnd(1.8, 4.5) : 0;
+    if (!this.fixate) return this.pounce(brace, again, cue); this.enter('spot', { for: .4, then: [brace * .35, again, cue] });
   }
+  // 발견음이 나는 순간 이미 추격이다. brace(초) 동안은 몸을 낮추며 노려보다가 달려 나온다
+  pounce(brace, again, cue) { const g = this.g; g.prowl.alarm(this, false, cue); this.enter('chase', { lost: 0, blocked: 0 }); this.brace = brace; this.fuel = 1; if (!again) { g.flick = .4; g.warnRun(this.cry); } this.seen1?.(again); }
   spot(dt, d) {
     this.act = 'spot'; const q = this.mem, b = this.body, g = this.g; this.face(atan2(q.x - b.x, q.z - b.z), dt); if (this.t < this.for) return; const more = this.t - this.for;
     if (more < this.fixate && this.sees && d > 6.5 && hypot(g.player.vx, g.player.vz) < 5) { this.act = 'watch'; this.fixed = true; return; } // 꼼짝 않고 바라본다. 달아나거나 다가오거나 눈에서 벗어나면 그 순간 덮친다
-    this.enter('chase', { lost: 0, blocked: 0 }); this.fuel = 1; this.lunge?.();
+    this.pounce(...this.then);
   }
 
   // ── 미행: 거리를 두고 따라온다. 돌아보면 멈춰 서 있고, 너무 다가오면 덮친다 ──
@@ -106,7 +109,7 @@ export class Hunter extends Monster {
 
   // ── 추격: 보이는 동안만 위치가 갱신된다. 가려지면 마지막으로 본 곳까지, 그다음은 달아나던 쪽으로 짚어 간다 ──
   chase(dt, d, p) {
-    const g = this.g, b = this.body, hid = g.hidden; this.act = 'chase'; if (hid?.saw) { const q = hid.kit.at(0, 0, hid.kit.front); this.lost += dt * .5; if (this.travel({ x: q.x, y: b.y, z: q.z }, this.k.run * .8, dt) && d < 2.6 || d < 1.5) { g.shot('door_open', { ...hid.kit.at(0, 1, .3), from: [0, 1], gain: .8, solid: false, bus: 'machine' }); return g.caught(this); } if (this.lost > 9) this.lose(); return; }
+    const g = this.g, b = this.body, hid = g.hidden; if (this.brace > 0) { this.act = 'spot'; const q = this.mem; if (q) this.face(atan2(q.x - b.x, q.z - b.z), dt); if ((this.brace -= dt) <= 0) { this.brace = 0; this.lunge?.(); } return; } this.act = 'chase'; if (hid?.saw) { const q = hid.kit.at(0, 0, hid.kit.front); this.lost += dt * .5; if (this.travel({ x: q.x, y: b.y, z: q.z }, this.k.run * .8, dt) && d < 2.6 || d < 1.5) { g.shot('door_open', { ...hid.kit.at(0, 1, .3), from: [0, 1], gain: .8, solid: false, bus: 'machine' }); return g.caught(this); } if (this.lost > 9) this.lose(); return; }
     const M = this.mem ??= { x: p.x, y: p.y, z: p.z, vx: 0, vz: 0 }; if (this.sees) { this.lost = 0; this.leads = 0; } else { this.lost += dt; if (this.lost < GRACE) { M.x += M.vx * dt; M.z += M.vz * dt; } }
     if (this.wild && this.special(dt, d)) return; const sp = (this.wild > 3 ? drive(this, dt, d, this.drive(dt, d)) : this.drive(dt, d)) * (this.dizzy > 0 ? .55 : 1), there = sp > 0 && this.travel(M, sp, dt); if (this.mode !== 'chase' || !this.live) return; if (d < 6 && this.sees) this.every('lash', dt, 1.3, 2.8, () => { this.lash = 1; this.menace?.(); }, .3);
     if (!hid && d < this.k.reach && abs(p.y - b.y) < 1.6 && (this.sees || d < 1) && this.open()) return g.caught(this);

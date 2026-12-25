@@ -17,7 +17,7 @@ export class Echo {
 
   // ── 지켜보는 토끼 ──
   watcher() {
-    const g = this.g, G = g.greeter; if (this.eyes || this.scene || G.on || g.foe.live || g.hidden || g.sound.space.building(g.eye) || g.eye.y < -4) return false; if (!G.ready) { g.cast.prepare('rabbit'); return false; }
+    const g = this.g, G = g.greeter; if (this.eyes || this.scene || G.on || g.foe.live || g.hidden || g.debuts && !g.debuts.done('rabbit') || g.sound.space.building(g.eye) || g.eye.y < -4) return false; if (!G.ready) { g.cast.prepare('rabbit'); return false; }
     const q = g.cast.spot({ r: [24, 38], seen: true, room: .8 }); if (!q || !G.stand(q, { act: 'idle' })) return false; G.still = false; this.eyes = { t: 0, n: 0, seen: 0 }; g.cast.rest(35); return true;
   }
   watch(dt) {
@@ -28,7 +28,7 @@ export class Echo {
   }
 
   // ── 후반의 중앙 광장 ──
-  get due() { const g = this.g; return g.has('key_star') && g.has('key_castle') && !g.flag('plaza') && !g.flag('below') && g.rail?.open !== false && g.pincer?.open !== false && g.clock?.open !== false; }
+  get due() { const g = this.g; return g.has('key_star') && g.has('key_castle') && g.debuts?.all !== false && !g.flag('plaza') && !g.flag('below') && g.rail?.open !== false && g.pincer?.open !== false && g.clock?.open !== false; }
   plaza(dt) {
     const g = this.g, G = g.greeter, p = g.player.body, d = hypot(p.x - HERO.x, p.z - HERO.z), S = this.scene; if (!S) {
       if (!this.due || d > 90) return; if (!G.ready) G.load(); if (d > PLAZA.r || g.foe.live || g.hidden || g.peeking || g.scares.busy || this.eyes || !G.ready || !G.free || g.sound.space.building(g.eye)) return; this.scene = { t: 0, step: 0, n: 0, look: 0, off: 0 }; g.stopTape(); g.after(4, () => { if (this.scene) g.plaza?.blackout(1); }); g.events.ghosts.length || (g.events.soon = undefined); return;
