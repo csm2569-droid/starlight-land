@@ -1,0 +1,58 @@
+/* 사이트 첫 화면. 불이 켜진 공원(on)과 꺼진 공원(.off)의 색이 함께 바뀐다 */
+#site{--sky:#3a2558;--deep:#2a1a45;--rose:#f3b6c4;--cream:#fff3dc;--lamp:#ffd447;position:fixed;inset:0;z-index:60;overflow:hidden auto;-webkit-overflow-scrolling:touch;background:var(--sky);color:var(--cream);font:16px/1.6 "IBM Plex Sans KR",sans-serif;word-break:keep-all;transition:background-color .9s}
+#site.off{--sky:#0b0d16;--deep:#05070d;--rose:#c9a9a4}
+#site h1,#site h2,#site h3,#site b,#site button{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400}
+#site p{margin:0}
+#site img{display:block;width:100%;height:100%;object-fit:cover}
+#site .dark{position:absolute;inset:0;opacity:0;transition:opacity .9s}
+#site.off .dark{opacity:1}
+#site section,#site footer{padding:clamp(44px,7vw,88px) max(5vw,18px,env(safe-area-inset-right,0px)) clamp(44px,7vw,88px) max(5vw,18px,env(safe-area-inset-left,0px))}
+#site section>*,#site footer>*{max-width:1240px;margin-inline:auto}
+#site h2{margin-block:0;font-size:clamp(28px,4.4vw,46px);line-height:1.15;text-wrap:balance}
+
+#site .hero{position:relative;height:100%;min-height:460px;padding:0;overflow:hidden;background:var(--deep)}
+#site .hero>*{max-width:none;margin:0}
+#site .hero picture{position:absolute;inset:0}
+#site .hero img{object-position:50% 0}
+#site .hero nav{position:absolute;right:max(3vw,12px);top:max(10px,env(safe-area-inset-top,0px));display:flex}
+#site nav a{display:grid;place-items:center;min-height:44px;padding:0 12px;color:var(--cream);text-decoration:none;font-weight:600;text-shadow:0 1px 5px #1c1030}
+#site nav a:hover{text-decoration:underline;text-underline-offset:6px}
+#site a:focus-visible,#site button:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+#site .welcome{position:absolute;inset:auto 0 0;padding:120px 20px max(26px,env(safe-area-inset-bottom,0px));text-align:center;background:linear-gradient(transparent,rgba(30,16,50,.86) 52%,var(--deep));transition:opacity .5s}
+#site h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}/* 정문 간판이 제목을 대신한다 */
+#site .welcome p{margin:0 0 20px;font:400 clamp(26px,3.6vw,44px)/1.2 "Do Hyeon","IBM Plex Sans KR",sans-serif;text-wrap:balance}
+#site .welcome small{display:block;margin-top:14px;font-size:14px;text-wrap:balance}
+#site .enter{min-width:220px;min-height:60px;padding:0 34px;border-radius:8px;background:var(--lamp);color:#2a1a45;font-size:28px;box-shadow:0 5px 0 #b9761c;transition:transform .12s,box-shadow .12s}
+#site .enter:active{transform:translateY(4px);box-shadow:0 1px 0 #b9761c}
+#site.leaving{overflow:hidden}
+#site.leaving .welcome,#site.leaving nav{opacity:0}
+#site.leaving .hero picture{animation:walk 1.7s ease-in both}
+@keyframes walk{60%{filter:none}to{transform:scale(1.16)}}
+#site.leaving .hero picture{transform-origin:50% 42%}
+
+#park header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
+#power{min-height:52px;padding:0 24px;border-radius:26px;background:var(--cream);color:#2a1a45;font-size:20px}
+#site.off #power{background:var(--lamp)}
+.places{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(18px,2.4vw,30px);margin-top:clamp(24px,3vw,38px)!important}
+.places figure{grid-column:span 2;margin:0}
+.places figure:nth-child(-n+2){grid-column:span 3}
+.shot{position:relative;aspect-ratio:10/7;overflow:hidden;border-radius:6px}
+.places figure:nth-child(-n+2) .shot{aspect-ratio:16/10}
+.places figcaption b,#mascots li b{display:block;margin-top:12px;font-size:23px;line-height:1.3}
+#site #mascots{background:#05070d}
+#mascots>p{margin-top:12px!important}
+#mascots ul{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(12px,1.6vw,22px);margin-top:clamp(20px,3vw,34px);padding:0;list-style:none}
+#site #mascots img{height:auto;aspect-ratio:3/4}
+#mascots li span{display:block;font-size:15px;line-height:1.5}
+#howto{background:var(--deep);transition:background-color .9s}
+.guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(26px,4vw,48px) clamp(28px,6vw,84px);margin-top:clamp(22px,3vw,36px)!important}
+.guide h3{margin:0 0 8px;font-size:25px;color:var(--rose)}
+.guide dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px;margin:0}
+.guide dl div{display:flex;gap:12px}.guide dt{flex:0 0 62px;font-weight:600}.guide dd{margin:0}
+#site footer{text-align:center}
+#site footer p{margin-bottom:22px;font:400 clamp(22px,3vw,32px)/1.25 "Do Hyeon","IBM Plex Sans KR",sans-serif;text-wrap:balance}
+#site footer small{display:block;margin-top:34px;font-size:14px}
+@media(max-width:900px){#mascots ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.places,.guide{grid-template-columns:minmax(0,1fr)}.places figure:nth-child(n){grid-column:auto}#mascots ul{grid-template-columns:repeat(2,minmax(0,1fr))}#power{width:100%}}
+@media(max-height:460px) and (min-aspect-ratio:1/1){#site .hero{min-height:320px}#site .welcome{padding-top:60px}#site .welcome p{margin:0 0 10px;font-size:25px}#site .enter{min-height:48px;font-size:23px}#site .welcome small{margin-top:9px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){#site,#site *{transition:none!important;animation:none!important}}

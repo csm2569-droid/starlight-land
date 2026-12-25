@@ -1,0 +1,128 @@
+/* 탐색 화면. 평소에는 비워 두고, 물체를 바라볼 때만 안내가 나타난다 */
+.modes{display:flex;flex-wrap:wrap;gap:calc(12px*var(--u));margin-top:calc(26px*var(--u))}
+#title .modes button{margin:0}
+#title .quiet{min-width:0;padding:0 calc(20px*var(--u));background:rgba(12,15,27,.7);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:calc(19px*var(--u))}
+#dot{transition:transform .16s,background .16s}#dot.on{transform:scale(2.1);background:var(--lamp)}
+
+#act{position:absolute;left:50%;top:58%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:calc(5px*var(--u))}
+#actName{margin:0;font-size:max(13px,calc(15px*var(--u)));line-height:1.3;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 10px #000}
+#acts{display:flex;gap:calc(8px*var(--u))}
+#acts button{display:flex;align-items:center;gap:8px;min-height:max(38px,calc(38px*var(--u)));padding:0 calc(14px*var(--u));border-radius:calc(20px*var(--u));white-space:nowrap;font-size:max(14px,calc(16px*var(--u)));background:rgba(8,10,18,.62)}
+#acts .main kbd{color:var(--lamp);opacity:1}#acts .alt{opacity:.86}
+
+#goal{position:absolute;left:50%;top:calc(var(--top) + 42px*var(--u));transform:translateX(-50%);width:max-content;max-width:37%;text-align:center;font-size:max(13px,calc(14px*var(--u)));line-height:1.4;word-break:keep-all;text-shadow:0 1px 4px #000,0 0 10px #000;opacity:0;transition:opacity 1.2s}#goal.show{opacity:.92}
+#toasts{position:absolute;left:var(--left);top:var(--top);width:min(calc(270px*var(--u)),30%);display:grid;gap:calc(6px*var(--u))}
+.toast{display:flex;align-items:center;gap:calc(8px*var(--u));padding:calc(6px*var(--u)) calc(10px*var(--u));background:linear-gradient(90deg,rgba(8,10,18,.8),rgba(8,10,18,.35));border-radius:6px;animation:slide .45s ease-out}
+.toast.key,.toast.truth{box-shadow:inset 0 0 0 1px rgba(255,212,71,.55)}
+.toast b{display:block;font:400 max(14px,calc(17px*var(--u)))/1.25 "Do Hyeon",sans-serif}.toast span{display:block;font-size:max(12px,calc(12.5px*var(--u)));line-height:1.35;word-break:keep-all}
+.toast .icon{flex:none;width:calc(44px*var(--u));height:calc(44px*var(--u))}
+@keyframes slide{0%{opacity:0;transform:translateX(-18px)}}
+
+#lines{position:absolute;left:50%;bottom:calc(var(--bottom) + 6px);transform:translateX(-50%);width:max-content;max-width:min(52%,680px);text-align:center;pointer-events:none;display:grid;gap:4px}
+#lines p{margin:0;font-size:max(14px,calc(16px*var(--u)));line-height:1.45;word-break:keep-all;text-shadow:0 1px 3px #000,0 0 12px #000,0 0 3px #000}
+#say{opacity:0;transition:opacity .5s}#say.show{opacity:1}
+#sub{color:#d9e2ea;font-style:italic}#warn{color:#ff9a86;font-family:"Do Hyeon",sans-serif}
+
+#charge{position:absolute;left:50%;top:calc(-9px*var(--u));transform:translateX(-50%);width:calc(34px*var(--u));height:calc(6px*var(--u));background:linear-gradient(90deg,var(--ink) calc(var(--n,4)*25%),rgba(255,243,220,.22) 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 21%,transparent 21% 25%);mask:repeating-linear-gradient(90deg,#000 0 21%,transparent 21% 25%)}
+#charge.low{background:linear-gradient(90deg,var(--red) calc(var(--n,4)*25%),rgba(255,90,82,.25) 0)}
+#bag{position:relative}#bag.new::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--lamp)}
+
+/* 숨었을 때의 문살, 문틈, 열쇠 구멍 */
+#veil{position:absolute;inset:0;pointer-events:none}
+#veil.louver{background:radial-gradient(ellipse 62% 74% at 50% 50%,transparent 40%,rgba(2,2,2,.92) 100%),repeating-linear-gradient(180deg,#040303 0 4.6%,transparent 5.6% 11%,#040303 12% 12.5%)}
+#veil.slim{background:linear-gradient(#030303 0 24%,transparent 24% 58%,#030303 58%),repeating-linear-gradient(180deg,#030303 0 3.4%,rgba(3,3,3,.1) 4% 6.8%)}
+#veil.slit{background:linear-gradient(90deg,#030202 0 35%,rgba(3,2,2,.55) 38%,transparent 41% 58%,rgba(3,2,2,.55) 61%,#030202 64%)}
+#veil.keyhole{background:radial-gradient(ellipse 13% 30% at 50% 46%,transparent 86%,#020202 100%)}
+#black{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:#000;z-index:3;opacity:0;transition:opacity .32s}#black.on{opacity:1}
+#fate{margin:0;font:400 calc(30px*var(--u))/1.5 "Nanum Pen Script","Do Hyeon",cursive;color:#b9ad93;letter-spacing:.06em}
+
+/* 배치도: 이야기에서는 순간 이동 대신 할 일이 보인다 */
+#mapPanel.story #spots,#mapPanel.story #all,#mapPanel.story .warpHint{display:none!important}#mapPanel.story #map{cursor:default}
+#goalBox{flex:1}#goalBox small{color:#c9bfa6;font-size:13px}#goalBox p{margin:4px 0 0;font-size:max(15px,calc(18px*var(--u)));line-height:1.5;word-break:keep-all}
+
+/* 가방 */
+#bagPanel,#reader,#endPanel{position:absolute;z-index:4;inset:0;padding:var(--top) var(--right) var(--bottom) var(--left)}
+#bagPanel{display:flex;flex-direction:column;gap:calc(10px*var(--u));background:rgba(12,13,20,.95)}
+#bagTabs{display:flex;gap:6px}#bagTabs button{background:none;box-shadow:inset 0 0 0 1px rgba(255,243,220,.16)}#bagTabs button[aria-pressed=true]{background:var(--ink)}#bagClose{margin-left:auto}
+#bagBody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(16px*var(--u))}
+#bagList{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:thin;align-content:start;display:grid;grid-auto-rows:max-content;gap:8px}
+#bagList.items{grid-template-columns:repeat(auto-fill,minmax(calc(104px*var(--u)),1fr))}
+#bagList.docs{grid-template-columns:repeat(auto-fill,minmax(calc(230px*var(--u)),1fr))}
+#bagList p{margin:0}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;background:rgba(255,243,220,.05);font:400 max(12px,calc(13px*var(--u)))/1.25 "IBM Plex Sans KR",sans-serif;word-break:keep-all}.slot .icon{width:calc(66px*var(--u));height:calc(66px*var(--u))}
+#bagPanel .slot[aria-pressed=true]{background:rgba(255,212,71,.13);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--lamp)}.slot i{position:absolute;right:8px;top:6px;font-style:normal;color:var(--lamp)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:rgba(255,243,220,.06);font:400 max(14px,calc(15px*var(--u)))/1.3 "IBM Plex Sans KR",sans-serif}.row small{color:#c9bfa6;white-space:nowrap}
+#bagInfo{width:calc(276px*var(--u));overflow-y:auto;touch-action:pan-x pan-y;scrollbar-width:thin}#bagInfo small{color:#c9bfa6}#bagInfo h3,.case h3{margin:0 0 6px;font:400 max(17px,calc(20px*var(--u)))/1.3 "Do Hyeon",sans-serif}#bagInfo p{margin:0 0 8px;font-size:max(13px,calc(14.5px*var(--u)));line-height:1.55;word-break:keep-all}#bagInfo .use{color:#e9cf7e}
+.icon.big{display:block;width:calc(120px*var(--u));height:calc(120px*var(--u));margin:0 auto}
+.lead{color:#c9bfa6;font-size:14px}
+.case{padding:calc(10px*var(--u)) calc(14px*var(--u));border-radius:6px;background:rgba(255,243,220,.05)}.case.done{background:rgba(255,212,71,.1)}.case p{font-size:max(13px,calc(14.5px*var(--u)));line-height:1.55;color:#c9bfa6;word-break:keep-all}.case.done p{color:var(--ink)}
+.clues{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.clues span{min-width:34px;padding:2px 10px;border-radius:12px;text-align:center;font-size:13px;color:#a79f8d;box-shadow:inset 0 0 0 1px rgba(255,243,220,.2)}.clues .on{background:var(--ink);color:var(--night);box-shadow:none}
+
+/* 문서와 사진 */
+#reader{display:grid;grid-template-columns:minmax(0,1fr) calc(212px*var(--u));gap:calc(16px*var(--u));background:rgba(5,6,10,.86)}
+#sheet{position:relative;overflow:hidden;touch-action:none;cursor:grab}#sheet>*{position:absolute;left:50%;top:50%;transform-origin:50% 50%}
+.picture{box-shadow:0 10px 40px #000}.picture.photo{border:14px solid #c9c1ad;border-bottom-width:40px}
+#reader aside{display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-height:0}#readTitle{margin:0;font:400 max(17px,calc(21px*var(--u)))/1.3 "Do Hyeon",sans-serif;word-break:keep-all}#readText{margin:0;flex:0 1 auto;min-height:0;overflow-y:auto;touch-action:pan-x pan-y;white-space:pre-wrap;font-size:max(13px,calc(14px*var(--u)));line-height:1.55;word-break:keep-all}
+.zooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}#readClose{background:var(--ink);color:var(--night)}
+.paper{width:430px;padding:30px 32px 34px;color:#241d16;background:linear-gradient(160deg,rgba(120,92,56,.28),transparent 30%,transparent 65%,rgba(96,72,44,.36)),#c4b897;box-shadow:0 10px 40px #000;font:15.5px/1.62 "IBM Plex Sans KR",sans-serif;user-select:none}
+.paper h3{margin:0 0 12px;padding-bottom:8px;border-bottom:1.5px solid rgba(36,29,22,.5);font:400 21px/1.3 "Do Hyeon",sans-serif}.paper p{margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.paper.note,.paper.backside{font:24px/1.36 "Nanum Pen Script","IBM Plex Sans KR",cursive;color:#232a3a}.paper.note h3{display:none}.paper.backside{width:400px;min-height:240px;background-color:#d2cbb8;display:grid;place-items:center}
+.paper.screen{width:480px;background:#04110b;color:#7fe0ac;font:14px/1.6 ui-monospace,"IBM Plex Sans KR",monospace;box-shadow:0 0 60px rgba(70,200,140,.22),inset 0 0 60px rgba(0,0,0,.8)}.paper.screen h3{display:none}
+.paper.ticket{width:360px;text-align:center;background:linear-gradient(90deg,transparent 0 94%,#050609 94%),linear-gradient(160deg,rgba(120,60,40,.3),transparent 50%),#c99f62;font:400 20px/1.6 "Do Hyeon",sans-serif;clip-path:polygon(0 0,94% 0,91% 9%,95% 18%,90% 30%,94% 41%,91% 55%,95% 67%,90% 79%,94% 90%,92% 100%,0 100%)}
+.paper.badge{width:320px;text-align:center;border-radius:14px;background-color:#d6cda8;font:400 21px/1.6 "Do Hyeon",sans-serif}
+
+#endPanel{display:grid;align-items:safe center;justify-items:center;background:#050609;overflow-y:auto;touch-action:pan-x pan-y}#endPanel>div{max-width:620px;padding:12px 0}#endTitle{margin:0 0 14px;font:400 calc(44px*var(--u))/1.1 "Do Hyeon",sans-serif}#endText{white-space:pre-wrap;word-break:keep-all;margin:0 0 14px;font-size:max(14px,calc(15.5px*var(--u)));line-height:1.75}#endStats{color:#c9bfa6;font-size:13px}.ends{display:flex;gap:10px}#endNew{box-shadow:inset 0 0 0 1px var(--line)}#endRetry{background:var(--lamp);color:#1d1a10}
+
+@media(pointer:coarse){
+  #act{left:auto;top:auto;right:var(--right);bottom:calc(var(--bottom) + 100px*var(--u));transform:none;align-items:flex-end}
+  #acts{flex-direction:row-reverse}#acts .main{min-height:calc(56px*var(--u));padding:0 calc(22px*var(--u));border-radius:calc(28px*var(--u));background:var(--lamp);color:#1d1a10;font-size:max(16px,calc(19px*var(--u)))}#acts .alt{min-height:max(44px,calc(48px*var(--u)));border-radius:calc(24px*var(--u))}
+  #lines{max-width:42%}
+}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+/* 래빗에게 붙잡혔을 때: 탈의 눈구멍으로 내다본다 */
+#veil.mask{background:radial-gradient(ellipse 26% 26% at 66% 46%,transparent 62%,#050403 100%) 0 0/50% 100% no-repeat,radial-gradient(ellipse 23% 21% at 34% 48%,transparent 62%,#050403 100%) 100% 0/50% 100% no-repeat;animation:mask .8s ease-out both}
+@keyframes mask{from{transform:translateY(-105%)}to{transform:none}}
+#blink{position:absolute;inset:0;background:#000;pointer-events:none;z-index:2}#blink[hidden]{display:none}
+/* 마스코트 보기 */
+#zooPanel{position:absolute;left:50%;top:calc(var(--top) + 52px*var(--u));bottom:var(--bottom);transform:translateX(-50%);display:flex;flex-direction:column;justify-content:space-between;width:max-content;max-width:60%;pointer-events:none}#zooPanel button{pointer-events:auto}#zooPanel[hidden]{display:none}
+#zooPanel div{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(5px*var(--u))}
+#zooPanel button{min-height:max(36px,calc(36px*var(--u)));padding:0 calc(9px*var(--u));font-size:max(13px,calc(15px*var(--u)))}
+#zooPanel button[aria-pressed=true],#zoo[aria-pressed=true]{background:var(--lamp);color:#1d1a10}
+
+#toss{right:calc(100px*var(--u));bottom:calc(4px*var(--u));width:calc(62px*var(--u));height:calc(62px*var(--u))}#toss[hidden]{display:none}#tossN{position:absolute;right:2%;top:2%;font-weight:400;color:var(--lamp)}
+@media (pointer:coarse){#toss{right:calc(180px*var(--u))}}
+#zooState{margin:0;padding:calc(3px*var(--u)) calc(10px*var(--u));font-size:max(13px,calc(15px*var(--u)));background:rgba(8,10,18,.62);border-radius:calc(12px*var(--u));align-self:center;margin-top:calc(6px*var(--u));margin-bottom:auto}#zooState:empty{display:none}
+@media (pointer:coarse){#zooPanel{justify-content:flex-start;gap:calc(5px*var(--u))}#zooPanel .does{order:1}#zooState{order:2;margin:0}}
+@media (pointer:fine){#zooPanel{justify-content:flex-start;gap:calc(5px*var(--u))}#zooPanel #zooState+.does{margin-top:auto}}
+/* 몬스터 관찰: 가운데는 몬스터만 두고, 위에서 고르고 아래에서 재생한다 */
+#lab{position:absolute;inset:0;z-index:3;pointer-events:none;--g:calc(6px*var(--u));font-size:max(13px,calc(15px*var(--u)))}
+#lab button{pointer-events:auto;min-height:max(36px,calc(36px*var(--u)));padding:0 calc(11px*var(--u));font-size:max(13px,calc(16px*var(--u)));background:none;color:var(--ink);white-space:nowrap}#lab button:hover{background:rgba(255,243,220,.12)}#lab button[aria-pressed=true]{color:var(--lamp)}
+#lab .labPad{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:grab}#lab .labPad:active{cursor:grabbing}
+#lab header{position:absolute;left:var(--left);right:var(--right);top:var(--top);display:flex;align-items:center;gap:calc(14px*var(--u))}
+.labName{display:flex;flex-direction:column;flex:0 0 auto;min-width:calc(128px*var(--u));line-height:1.15}.labName b{font:400 calc(27px*var(--u))/1 "Do Hyeon",sans-serif}.labName span{margin-top:calc(4px*var(--u));opacity:.82;font-size:max(12px,calc(13px*var(--u)))}
+.labWho{display:flex;flex:1;justify-content:center}#lab .labWho button[aria-pressed=true]{box-shadow:inset 0 calc(-2px*var(--u)) var(--lamp);border-radius:0}
+.labTop{display:flex;flex:0 0 auto}
+.labSide{position:absolute;right:var(--right);top:calc(var(--top) + 56px*var(--u));display:flex;flex-direction:column;align-items:flex-end;gap:calc(2px*var(--u))}.labSide>div{display:flex}
+.labInfo{position:absolute;left:var(--left);top:calc(var(--top) + 58px*var(--u));bottom:calc(var(--foot,120px) + 8px*var(--u));width:min(calc(270px*var(--u)),42%);overflow:auto;pointer-events:auto;padding:calc(12px*var(--u)) calc(14px*var(--u));background:rgba(12,15,27,.8);border-radius:6px;touch-action:pan-y}.labInfo dl{margin:0}.labInfo dt{color:var(--lamp);font-size:max(12px,calc(13px*var(--u)))}.labInfo dd{margin:0 0 calc(8px*var(--u));line-height:1.45}.labInfo h3{margin:calc(4px*var(--u)) 0;font:600 max(12px,calc(13px*var(--u)))/1.4 "IBM Plex Sans KR",sans-serif;color:var(--lamp)}.labSounds{display:flex;flex-wrap:wrap;gap:var(--g)}#lab .labSounds button{background:rgba(255,243,220,.1)}#lab .labSounds button[aria-pressed=true]{background:var(--lamp);color:#1d1a10}
+.labTip{position:absolute;left:0;right:0;bottom:calc(var(--foot,120px) + 6px*var(--u));margin:0;text-align:center;opacity:.8;transition:opacity .5s;font-size:max(12px,calc(13px*var(--u)))}.labTip.off{opacity:0}
+#lab footer{position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom);display:flex;flex-direction:column;gap:var(--g)}
+.labRow{display:flex;align-items:center;gap:calc(8px*var(--u))}.labRow .gap{flex:1}.labRow .seg,.labMap{display:flex;background:var(--glass);border-radius:6px}#lab .seg button[aria-pressed=true]{background:var(--ink);color:var(--night);border-radius:6px}
+#lab .round{flex:0 0 auto;width:calc(48px*var(--u));height:calc(48px*var(--u));min-height:44px;min-width:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--glass)}#lab .round svg{width:55%}#lab .round:first-child{background:var(--lamp);color:#1d1a10}#lab .fill{fill:currentColor}
+#lab .wide{display:flex;align-items:center;gap:calc(5px*var(--u));background:var(--glass);min-width:calc(58px*var(--u));justify-content:center}#lab .wide svg{width:calc(17px*var(--u))}
+.labTrack{position:relative;flex:1;padding-top:calc(20px*var(--u));pointer-events:auto}.labParts{position:absolute;left:0;right:0;top:0;height:calc(24px*var(--u));display:flex}#lab .labParts button{min-height:0;height:100%;padding:0 0 0 calc(5px*var(--u));font-size:max(11px,calc(13px*var(--u)));text-align:left;overflow:hidden;text-overflow:clip;border-left:1px solid var(--line);border-radius:0;opacity:.75}#lab .labParts .now{color:var(--lamp);opacity:1}
+.labLine{display:block;width:100%;height:calc(26px*var(--u));margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer;touch-action:none}
+.labLine::-webkit-slider-runnable-track{height:calc(6px*var(--u));border-radius:3px;background:linear-gradient(90deg,var(--lamp) var(--at,0%),rgba(255,243,220,.24) var(--at,0%))}.labLine::-moz-range-track{height:calc(6px*var(--u));border-radius:3px;background:linear-gradient(90deg,var(--lamp) var(--at,0%),rgba(255,243,220,.24) var(--at,0%))}
+.labLine::-webkit-slider-thumb{-webkit-appearance:none;width:calc(18px*var(--u));height:calc(18px*var(--u));margin-top:calc(-6px*var(--u));border-radius:50%;background:var(--ink);border:0}.labLine::-moz-range-thumb{width:calc(18px*var(--u));height:calc(18px*var(--u));border-radius:50%;background:var(--ink);border:0}
+.labLine:focus-visible{outline:3px solid var(--lamp);outline-offset:0}.labTime{flex:0 0 auto;min-width:calc(92px*var(--u));text-align:right;font-variant-numeric:tabular-nums}
+.labTag{position:absolute;left:0;top:0;font:400 calc(18px*var(--u))/1.2 "Do Hyeon",sans-serif;color:var(--lamp);text-shadow:0 1px 4px #000}
+/* 맵 안에서 볼 때: 걸어 다니는 조작만 남기고 게임 화면의 나머지 단추는 접어 둔다 */
+#lab.map .labPad{display:none}#lab.map .labMap{flex-direction:column;align-items:stretch}#lab.told .labSide .labMap{background:var(--glass)}
+.labMap #hud .tools,.labMap #place,.labMap #mapBtn,.labMap #toss,.labMap #act{visibility:hidden}.labMap #lines{bottom:calc(128px*var(--u))!important}
+@media (pointer:fine){.labMap #torch,.labMap #run{visibility:hidden}}
+@media (pointer:coarse){.labMap #run{visibility:hidden}#lab.map footer{left:calc(var(--left) + 154px*var(--u));right:calc(var(--right) + 104px*var(--u))}#lab.map .labRow{gap:calc(4px*var(--u))}#lab.map .labRow button{padding:0 calc(7px*var(--u))}#lab.map .labTime{display:none}#lab .labWho button{padding:0 calc(8px*var(--u))}}
+/* 관람차, 회전목마, 별똥별 떨어지기, 인형 압착기 사건: 맵 안에서 단계를 골라 본다 */
+:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer){position:absolute;z-index:3;left:var(--left);right:var(--right);bottom:var(--bottom);display:flex;flex-direction:column;gap:calc(6px*var(--u));align-items:center;pointer-events:none}:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer)[hidden]{display:none}
+:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) p{margin:0;text-align:center;font-size:max(13px,calc(16px*var(--u)));text-shadow:0 1px 4px #000,0 0 2px #000}
+:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) div{display:flex;max-width:100%;background:var(--glass);border-radius:6px}
+:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) button{pointer-events:auto;min-height:max(40px,calc(40px*var(--u)));padding:0 calc(11px*var(--u));font-size:max(13px,calc(16px*var(--u)));background:none;color:var(--ink);white-space:nowrap}:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) button:hover{background:rgba(255,243,220,.12)}:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) button[aria-pressed=true]{background:var(--ink);color:var(--night)}:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) button[data-id=loop]{margin-left:calc(12px*var(--u))}:is(#plunge,#waltz,#meet,#crush,#launch,#rail,#exhibit,#pincer) button[data-id=loop][aria-pressed=true]{background:none;color:var(--lamp)}
+.plunging #hud .tools,.plunging #place,.plunging #mapBtn,.plunging #toss,.plunging #act,.plunging #run,.plunging #torch,.plunging #zoo,.plunging #stick{visibility:hidden}.plunging #lines{bottom:calc(120px*var(--u))!important}

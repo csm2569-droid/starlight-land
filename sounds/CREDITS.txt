@@ -1,0 +1,31 @@
+모든 소리는 상업적 이용이 허용된 녹음입니다. 게임에 맞게 자르고, 잡음을 줄이고, 겹치고, 재생 속도와 음색을 바꿨습니다.
+
+## 저작자 표시가 필요한 녹음 (CC BY)
+- Storm wind: juskiddink, CC BY 4.0, freesound.org/s/136287
+- storm wind in trees: klankbeeld, CC BY 4.0, freesound.org/s/665174
+- Rain on leaves: Gravity Sound, CC BY 4.0
+- washing machine washing 1: Ama_Dis, CC BY 4.0, freesound.org/s/156397
+- Regen in de tent: luc de bruijn, CC BY 3.0
+- 문 삐걱임: TimPryor, CC BY, freesound.org/s/188606
+- 철문 삐걱임: Tomlija, CC BY, freesound.org/s/109710
+- 문 삐걱임: coosemek, CC BY, freesound.org/s/460542
+- 양 울음(mobs_sheep.ogg): Blender Foundation, CC BY 3.0, blender.org
+- Ethereal voices: oscillator, CC BY, freesound.org/s/14570
+- ESC-10 (ESC-50의 일부): Karol J. Piczak, CC BY 3.0, github.com/karolpiczak/ESC-50
+  빗소리 녹음: jongrubbs, nialldoran, MrBoing, laura222, soundman9826, bsyapril88, Mafon2, yzhamua, thammo, reelworldstudio, arseniiv, pheiland, uberhuberman, jakobhandersen, Sam80, inchadney, sagetyrtle, soundmary, j1987, gynation, aumguy, silencyo
+  울음소리 녹음(목화, 여럿이의 목소리, 점프스케어의 비명): k3pp, the_yura, bonehead, PickleJones, winsx87, Julien Matthey, ciccarelli
+
+라이선스 전문: creativecommons.org/licenses/by/3.0, creativecommons.org/licenses/by/4.0
+
+## 표시 의무가 없는 녹음 (CC0, 퍼블릭 도메인)
+- 비와 바람: stephan (Thunderstorm after hot summer day), kvgarlic (Light Rain Distant Thunder), cori (Rain against the window), kyles (freesound.org/s/452530), felix.blume (freesound.org/s/147588)
+- 천둥: vonz (freesound.org/s/188767), cognito perceptu (freesound.org/s/536903), FlatHill (freesound.org/s/237729), Fugue State Audio, rubberduck
+- 목소리: FunWithSound (freesound.org/s/416703), f-r-a-g-i-l-e (freesound.org/s/483159), darlingfordays (freesound.org/s/203528), RaspberryTickle (freesound.org/s/203230), dimbark1 (freesound.org/s/316797), geoneo0 (freesound.org/s/193812), BrainClaim (freesound.org/s/267179)
+- 나무, 문, 오르골, 라디오: Breviceps (freesound.org/s/457529), Rudmer_Rotteveel (freesound.org/s/502507), IanStarGem (freesound.org/s/478076), DRFX (freesound.org/s/440066), Jace (freesound.org/s/17804)
+- 쇳소리, 기계, 발소리, 물방울: rubberduck (OpenGameArt), Kenney, bb (Fans and Drones, Smol Mechanisms), Red Eclipse, VCSO (Versilian Studios), karoryfer, jinglescript, OpenGameArt CC0 모음
+- 마스코트 몬스터의 관절, 종, 오르간, 북, 톱니 소리와 추격 음악: Versilian Community Sample Library (Versilian Studios), github.com/sgossner/VCSL
+- 탐색 시스템의 발소리와 호흡: RutgerMuller (51147), soundmary (117627), MentalSanityOff (218304), UncleSigmund (30709), Walter_Odington (18631), nickrave (112557), harleto (207116)
+- 탐색 시스템의 문, 서랍, 전화벨, 시계, 키보드: kyles (51805), Ryding (94355), tec studios (107120), stijnjobse (103401), ragamuffin (186518), FreqMan (144510), aroth4 (133889), jessepash (139958), life_interconnected (62849), felix.blume (170377), Nmb910 (234923), Kenney (RPG Audio, Impact Sounds). 괄호 안은 freesound.org 번호
+
+회전목마의 노래는 저작권이 없는 옛 곡 '작은 별'의 가락을 오르골 녹음으로 다시 연주한 것입니다. 광대 '빙글이'의 노래는 저작권이 없는 옛 곡 'Pop Goes the Weasel'의 가락을 오르간과 글로켄슈필 녹음으로 연주했습니다.
+정상일 때의 공원 음악은 저작권이 없는 옛 곡(Daisy Bell, 작은 별, The Entertainer, 아름답고 푸른 도나우)의 가락을 VCSL의 오르간과 글로켄슈필 녹음으로 다시 연주한 것입니다.
