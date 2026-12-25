@@ -8,11 +8,14 @@
 import { FREEZER, PREP } from './press.js';
 import { GLUE, PREP as TRACK } from './rail.js';
 import { PREP as CLAW } from './dolls.js';
+import { CLOCK, GEAR, MISSION as CUPS, PREP as TICKS } from './sheep.js';
 
 // ── 아이템 ───────────────────────────────────────────
 // kind: tool(도구) key(열쇠) part(부품) paper(문서) photo(사진) tape(녹음테이프) thing(유품)
 // use = 획득 효과 설명, doc = 펼쳐 볼 문서, then = 획득 뒤에 일어나는 일(events.js), clue = 기록에 남는 단서
 export const ITEMS = {
+  // 목화와 대형 괘종시계 (play/clock.js)
+  ck_gear: { name: '구동 톱니', kind: 'part', snd: [['clang', { cut: 1, gain: .35, rate: 1.7 }]], desc: '놋쇠 톱니바퀴. 이 사이에 하얀 양털이 끼어 있다. 축 구멍 옆에 “추”라고 새겨져 있다.', use: '괘종시계 옆 태엽 상자의 빈 축에 끼울 수 있다.' },
   // 여럿이와 대형 집게 (play/pincer.js)
   dc_head: { name: '마네킹의 머리', kind: 'thing', snd: [['doll_part', { cut: 6, gain: .6 }]], desc: '작업실 마네킹에서 떼어 낸 도자기 머리. 속이 비어 있는데도 묵직하다. 목 안쪽에 연필로 "다음 얼굴"이라고 적혀 있다.', use: '집게 아래 받침대에 올리면 여럿이가 탐낼 것이다.' },
   // 회전목마의 래빗 사건 (play/waltz.js)
@@ -286,6 +289,8 @@ const met = g => !g.meet || g.meet.over;
 const ridden = g => !g.rail || g.rail.open;
 const doll0 = g => !g.exhibit || g.exhibit.over || g.exhibit.late || g.flag('powered');
 const torn = g => !g.pincer || g.pincer.open;
+const spun = g => !g.teacup || g.teacup.over || g.teacup.late || g.has('key_castle') || g.flag('powered');
+const struck = g => !g.clock || g.clock.open;
 const shown = g => !g.launch || g.launch.over || g.launch.late || g.flag('powered');
 // 지금 해야 할 일. 위에서부터 done이 아닌 첫 줄이 보인다. at = 배치도 표시 위치
 export const GOALS = [
@@ -303,6 +308,10 @@ export const GOALS = [
   // 빙글이의 첫 등장 (play/launch.js). 회전목마 쪽으로 돌아가는 길에 서커스장이 있다
   { side: 1, text: '서커스장의 인간 대포를 살펴보자', done: g => shown(g) || g.launch.i >= 2, at: [186, 24] },
   { side: 1, text: '빙글이에게서 달아나자. 관객석 뒤쪽에 숨을 곳이 있다', done: shown, at: null },
+  // 목화의 첫 등장 (play/teacup.js). 서쪽으로 가는 길에 꺼진 찻잔이 저 혼자 돈다
+  { side: 1, text: '서쪽 찻잔 놀이기구에서 나는 음악을 확인하자', done: g => spun(g) || g.teacup.i >= 1, at: [-98, 36] },
+  ...CUPS.map(p => ({ side: 1, text: p.goal, done: g => spun(g) || g.teacup.done(p.id) || g.teacup.i >= 5, at: p.at })),
+  { side: 1, text: '목화에게서 달아나자. 목을 드는 동안 가려진 곳으로 숨어야 한다', done: spun, at: null },
   { text: '유령 열차, 귀신의 집, 장난감 공장에서 퓨즈 세 개를 찾자', done: g => g.count('fuse') >= 3 || g.flag('powered'), at: null },
   { text: '회전목마 배전함에 퓨즈를 끼우자', done: g => g.flag('powered'), at: [11.6, 11.6] },
   // 래빗과 회전목마 (play/waltz.js). 끝내야 기둥의 문이 열린다
@@ -340,6 +349,13 @@ export const GOALS = [
   { side: 1, text: '눈을 떼고 여럿이가 집게 아래로 들어서기를 기다리자', done: g => torn(g) || g.pincer.i >= 7, at: [142.2, -79.9] },
   { side: 1, text: '여럿이가 머리를 만지는 동안 바깥 패널에서 집게를 작동시키자', done: g => torn(g) || g.pincer.i >= 9, at: [142.2, -79.9] },
   { side: 1, text: '다시 붙어 버린 여럿이에게서 벗어나자', done: torn, at: null },
+  // 목화와 대형 괘종시계 (play/clock.js). 준비 단계는 data/sheep.js에서 온다
+  { side: 1, text: '귀신의 집에서 들리는 똑딱 소리를 확인하자', done: g => struck(g) || g.clock.i >= 1, at: CLOCK.at },
+  ...TICKS.flatMap(p => [...(p.id === 'gear' ? [{ side: 1, text: GEAR.goal, done: g => struck(g) || g.clock.done('gear') || g.has(GEAR.item), at: GEAR.at }] : []), { side: 1, text: p.goal, done: g => struck(g) || g.clock.done(p.id), at: p.at ?? CLOCK.at }]),
+  { side: 1, text: '패널 옆의 방울 줄을 당겨 목화를 부르자', done: g => struck(g) || g.clock.i >= 5, at: CLOCK.panel },
+  { side: 1, text: '물러나서 목화가 고리에 목을 넣기를 기다리자', done: g => struck(g) || g.clock.i >= 7, at: CLOCK.panel },
+  { side: 1, text: '목화가 방울을 살피는 동안 바깥 패널에서 특수 작동을 켜자', done: g => struck(g) || g.clock.i >= 9, at: CLOCK.panel },
+  { side: 1, text: '목을 끌며 쫓아오는 목화에게서 벗어나자', done: struck, at: null },
   { text: '처음 토끼를 만난 중앙 광장으로 돌아가자', done: g => g.flag('plaza') || g.flag('below'), at: [0, 131] },
   { text: '별빛성 계단으로 지하 별빛관에 내려가자', done: g => g.flag('below'), at: [0, -190] },
   { text: '별빛관 안쪽의 불을 켜자', done: () => false, at: null },
@@ -361,7 +377,7 @@ export const OBJECTS = [
   { id: 'ah_tape1', type: 'footage', doc: 'r_tape', at: [150, 134], yaw: E, name: '광장이 비치는 오락기' },
   { id: 'ah_tape2', type: 'footage', doc: 'r_today', at: [170, 130], yaw: W, name: '정문이 비치는 오락기' },
   // 다시 찾으면 자리가 달라져 있는 칸막이. shift = [dx, dz, 회전]
-  { id: 'hh_screen1', type: 'screen', at: [-178, 134], yaw: .1, shift: [3.4, -2.2, 1.5] },
+  { id: 'hh_screen1', type: 'screen', at: [-178, 134], yaw: .1, shift: [2.2, 4.6, 1.5] },
   { id: 'hh_screen2', type: 'screen', at: [-186, 146], yaw: 1.5, shift: [-2.8, 3.2, -1.35] },
   { id: 'dh_screen', type: 'screen', at: [128, -82], yaw: .2, shift: [3.4, .6, 1.3] },
   { id: 'tf_screen', type: 'screen', at: [166, -186], yaw: 0, shift: [-3.6, 4, 1.57] },

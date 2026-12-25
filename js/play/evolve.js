@@ -18,6 +18,7 @@ export const SET = {
   crush: { ride: 'press', score: 'bear_press', tint: 0xffa860, from: [2.4, 1.2, 2.2] }, // 압착기에 걸린 뭉치. 자리와 앞뒤 순서는 crush.js
   rail: { ride: 'train', score: 'clown_rail', tint: 0x8dffba, from: [2.2, 1.4, 1.8] }, // 유령열차에 들이받혀 무너진 빙글이. 자리와 앞뒤 순서는 rail.js
   pincer: { ride: 'claw', score: 'doll_claw', tint: 0xff9a78, from: [-2.4, 1.3, 2.1] }, // 집게에 해체되어 흩어진 여럿이. 자리와 앞뒤 순서는 pincer.js
+  clock: { ride: 'pendulum', score: 'sheep_clock', tint: 0xffc98a, from: [2.6, 1.6, 1.9] }, // 괘종시계의 추에 목이 무너진 목화. 자리와 앞뒤 순서는 clock.js
   carousel: { tint: 0x8cc4ff, from: [1.6, 4.2, 1.4] },
   coaster: { tint: 0xffc27a, from: [3.2, .7, 1.2] },
   tower: { hit: 2.5, pace: .77, tint: 0xff6a5c, from: [0, 5.5, 1.2] },
@@ -46,6 +47,8 @@ const STAGE = {
   rail: { loose: 1, begin(E) { Object.assign(E.env, E.at, { score: 'clown_rail' }); E.after = '기적이 울렸다. 열차는 저기 부서져 있는데, 소리는 빙글이의 몸에서 난다. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.rail.storm(E, dt); } },
   // 집게 아래에 흩어진 그대로, 부품이 저희끼리 끌려와 다시 붙는다. 소리와 조명은 pincer.js의 storm과 gear가 맡는다
   pincer: { loose: 1, begin(E) { Object.assign(E.env, E.at, { score: 'doll_claw' }); E.after = '흩어진 것이 저희끼리 다시 붙었다. 떨어진 갈고리까지 다리로 삼아서. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.pincer.storm(E, dt); } },
+  // 괘종시계 앞에 목이 쏟아진 그대로 변한다. 소리와 조명, 아직 흔들리는 추는 clock.js의 storm과 gear가 맡는다
+  clock: { loose: 1, begin(E) { Object.assign(E.env, E.at, { score: 'sheep_clock' }); E.after = '목을 들지 못한다. 그런데도 머리는 이쪽을 보고 있다. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.clock.storm(E, dt); } },
   // 전기가 온몸을 훑는다. 둘레의 말들이 뒤틀린다
   carousel: { begin(E) { E.shock = 1; }, tick(E, r, dt) { const k = E.step === 'hit' || E.step === 'stir' ? 1 : E.step === 'change' ? 1 - E.u * .6 : 0, w = E.m.actor.wreck, b = E.m.body; w.spark = k * .5 * (comfort.steady ? .55 : J(E.age, 9, 1, 9) > -.3 ? 1 : .2); w.tremor = k * (J(E.age, 5, 2, 9) > -.2 ? .8 : .12); if (Math.random() < dt * 16 * k) E.g.rides.sparks(b.x + rnd(-.4, .4), b.y + rnd(.4, 2), b.z + rnd(-.4, .4), 5); const T = E.step === 'dark' ? 1 - E.u : E.step === 'show' || E.step === 'gaze' ? 0 : min(1, E.age / 3), M = E.g.view.merry; if (M) { M.mounts.forEach((h, i) => { const q = M.at(h), near = clamp(1.6 - hypot(q.x - b.x, q.z - b.z) / 7); h.twist = T * near * .45 * J(E.age, 1.6, i, 3); }); M.pose(); } }, over(E) { const M = E.g.view.merry; if (M) { for (const h of M.mounts) h.twist = 0; M.pose(); } E.m.actor.wreck.spark = E.m.actor.wreck.tremor = 0; }, spot: () => null },
   // 연기와 먼지가 몸을 가린다. 걷히면서 드러난다

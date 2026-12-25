@@ -94,6 +94,10 @@
 | `js/play/pincer.js`, `js/play/pincerkit.js` | 대형 집게: 준비, 마네킹의 머리, 유인, 바깥 패널, 붙잡음과 해체(시간표 `GRIP`, `DROP`), 4차 변이, 추격 / 장치의 모양. 변이한 여럿이의 추격은 `hunters.js`의 `Doll.fury`. 저장은 `state.pincer` |
 | `js/monsters/pieces.js`, `js/monsters/talons.js` | 떨어진 부품의 물리와 다시 붙기 / 등에 붙은 갈고리 다리 |
 | `js/data/dolls.js` | 전시 인형의 자리, 첫 등장의 임무(`MISSION`), 집게의 준비 단계(`PREP`), 유인(`LURES`), 조절값(`SHOW`, `GRAB`). **임무와 퍼즐은 아직 임시**: 미션이 끝나면 `game.exhibit.finish('id')`, `game.pincer.finish('단계 id')`를 부르고 그 줄의 `temp`를 지운다 |
+| `js/play/teacup.js`, `js/play/teakit.js` | 찻잔: 목화의 첫 등장(인형 사이에 섞임, 보지 않는 사이에 달라지는 고개, 회전과 반대로 도는 목, 급정지, 내려오기)과 첫 추격 / 운전 일지, 차단기, 비상 정지 손잡이의 모양. 찻잔은 `rides.js` Cups의 `guide`가 움직인다. 저장은 `state.teacup` |
+| `js/play/clock.js`, `js/play/clockkit.js` | 대형 괘종시계: 준비, 방울 유인, 쇠고리, 바깥 패널, 특수 작동, 충돌, 무너짐(시간표 `FALL`), 4차 변이, 추격 / 시계 몸통과 장치의 모양. 추는 `rides.js` Pendulum의 `guide`가 힘만 보태는 진자이고, 맞았는지는 추와 목뼈의 실제 자리로 정한다. 저장은 `state.clock` |
+| `js/monsters/drag.js` | 무너진 목: 바닥에 떨어지고 끌리고 걸리는 밧줄 같은 물리(`Drag`)와 변이 장면의 정해 둔 모양(`SHAPE`). 변이한 목화의 추격은 `hunters.js`의 `Sheep.fury` |
+| `js/data/sheep.js` | 찻잔의 임무(`MISSION`), 괘종시계의 준비 단계(`PREP`)와 톱니 자리(`GEAR`), 유인(`LURES`), 조절값(`TEA`, `LONGNECK`, `TICK`, `DRAG`). **임무와 퍼즐은 아직 임시**: 미션이 끝나면 `game.teacup.finish('id')`, `game.clock.finish('단계 id')`를 부르고 그 단계의 `temp`를 지운다 |
 | `js/play/apex.js` | 최종 단계에서만 하는 행동: 걸음의 박자, 새 감각, 공격, 자기 놀이기구를 지키는 버릇, 바뀐 점프스케어 |
 | `js/monsters/wreck.js` | 단계마다의 겉모습(`WRECK`: 찢어진 곳, 뒤틀린 관절, 걸음)과 맞은 순간의 몸 |
 | `js/play/realm.js` | 몬스터마다 지키는 놀이기구(`HOME`)와 전용 등장. 간격은 `REALM` |

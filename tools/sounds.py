@@ -864,6 +864,65 @@ def _():  # 박자를 세지 못하는 추격: 태엽 소리가 다섯과 일곱
         t += m; k += 1
     put(o, fade(rate(load('BowedPsaltery_Fs4_Main_LongBow_rr1.wav', .3, 6), .45)[:, :int(7 * SR)], 1.4, 2.4), .5, .14); put(o, fade(rate(load('BowedPsaltery_C4_Main_LongBow_rr1.wav', .3, 6), .45)[:, :int(7 * SR)], 1.4, 2.4), 8, .14); return o
 
+# ── 목화의 두 사건 (play/teacup.js, clock.js) ── 첫 등장은 찻잔의 사기와 작은 종, 괘종시계는 낮은 종과 거대한 톱니, 변이 뒤는 젖은 솜 자루 같은 목이 바닥에 끌리는 소리
+CLOTH = lambda i, r, n=1, f=2600: lp(rate(pick_cut('rabbit_cloth', i % 6), r), f)[:, :int(n * SR)]
+IRONS = lambda i, r, d=2: sat(rate(pick_cut('clang', i % 5), r), d)
+def toll(r=.5, n=5): return fade(layer((rate(pick_cut('chime', 0), r), 0, 1), (rate(pick_cut('chime', 1), r * 1.5), .005, .4), (rate(load('glock_loud_G4_01.wav'), r * .5), 0, .5), (lp(IRONS(2, r * .7), 1400), 0, .35), (sub(.45), 0, .3))[:, :int(n * SR)], .001, n * .5)
+@shot('cups_stop', .88)
+def _():  # 0 톱니가 물려 판이 갑자기 멎는다, 1~3 사기그릇과 받침이 덜컥거린다, 4 앞굽이 찻잔 테를 넘는다
+    S = lambda i, r: lp(sat(rate(pick_cut('squeak', i), r), 2), 3400); halt = layer((bend(S(6, .7), lambda t: max(.25, 1.1 - .7 * t))[:, :int(1.5 * SR)], 0, .8), (IRONS(1, .6, 3), .02, .9), (kick(7, 1, .6), 0, .9), (rate(pick_cut('ratchet', 4), .8), .1, .5), (lp(IRONS(3, .5), 1600), .5, .6), (rate(pick_cut('groan', 1), 1)[:, :int(2 * SR)], .1, .5)); C = lambda i, r: hp(rate(load(('glass2_Fs4_Fast_1_Main.wav', 'glass3_As4_Fast_1_Main.wav', 'glass4_D5_Fast_1_Main.wav')[i]), r), 300)
+    rock = [layer(*[(clip(C((i + j) % 3, .8 + .12 * j), .22, .002, .15), .02 + j * (.11 - .012 * j), .7 - .1 * j) for j in range(5)], (lp(rate(pick_cut('board', i), .8), 1600)[:, :int(.6 * SR)], 0, .5)) for i in range(3)]; over = layer((clip(C(0, .55), .5), .05, .7), (rate(pick_cut('sheep_hoof', 0), .7), .3, .9), (CLOTH(1, .6, 1), 0, .7), (kick(3, 1, .9), .3, .7))
+    return [fade(room(heard(halt, .4), .45, .9)[:, :int(2.6 * SR)], .001, 1)] + [fade(room(x, .35, .5)[:, :int(.9 * SR)], .001, .4) for x in rock] + [fade(room(over, .35, .5)[:, :int(1.2 * SR)], .002, .5)]
+@shot('neck_crack', .86)
+def _():  # 0~4 목마디가 하나씩 어긋난다, 5~6 목이 길게 늘어나며 솔기가 당겨진다
+    N = ['wood_click2_mp.wav', 'Claves2_Hit_v1_rr1_Mid.wav', 'wood_click3_vl1.wav', 'LogDrumLo_MedM_v1_rr1_Sum.wav', 'Claves1_Hit_v2_rr1_Mid.wav']; pop = [layer((lp(sat(rate(load(N[i]), .45 + .08 * i), 3), 3000)[:, :int(.4 * SR)], .02, 1), (rate(pick_cut('clown_crack', i % 3), .6 + .07 * i)[:, :int(.7 * SR)], 0, .7), (CLOTH(i, .7, .7), 0, .7), (kick(3, 1 + i % 2, .8), .02, .6)) for i in range(5)]
+    pull = [layer((bend(CLOTH(i + 2, .6, 2.4, 2200), lambda t: .6 + .35 * t), 0, 1), (bend(rate(load('guiro_superlong.wav'), .32 + .06 * i), lambda t: .5 + .3 * t)[:, :int(1.8 * SR)], .05, .4), (lp(rate(pick_cut('squeak', 4 + i), .42), 1500)[:, :int(1.8 * SR)], 0, .4)) for i in range(2)]
+    return [fade(room(x, .3, .4)[:, :int(.9 * SR)], .001, .4) for x in pop] + [fade(room(x, .35, .5)[:, :int(2 * SR)], .06, .6) for x in pull]
+@shot('neck_drag', .85)
+def _():  # 0~3 늘어진 목이 한 번씩 쓸린다, 4~5 들렸던 목이 바닥에 떨어진다, 6 천천히 들려 올라간다, 7 휘두른다, 8 내리친다, 9 문틈을 비집고 들어온다
+    dr = [layer((bend(CLOTH(i, .55 + .05 * i, 1.4, 1900), lambda t: .7 + .5 * np.sin(min(1, t) * np.pi)), 0, 1), (lp(rate(load(('Cabasa1_Rub_v1_rr1_Mid.wav', 'Cabasa1_Rub_v2_rr1_Mid.wav')[i % 2]), .4), 1700)[:, :int(1.1 * SR)], .05, .5), (lp(rate(pick_cut('board', i % 3), .6), 1100)[:, :int(1 * SR)], .1, .4), *[(clip(kick(3, 1 + j % 2, .8, 420), .12), .12 + .2 * j + .03 * ((j * i) % 3), .28) for j in range(4)]) for i in range(4)]
+    flop = [layer((kick(5, 1 + i, .6), 0, 1), (CLOTH(3 + i, .5, .9, 1700), 0, .9), (clip(kick(3, 1, .7), .2), .16, .6), (clip(kick(3, 2, .8), .2), .29, .4), (lp(rate(pick_cut('sheep_bell', 1), .8), 2600)[:, :int(1 * SR)], .02, .2)) for i in range(2)]
+    lift = layer((bend(CLOTH(2, .42, 3, 1500), lambda t: .6 + .2 * t), 0, .9), (lp(rate(pick_cut('squeak', 9), .3), 1300)[:, :int(2.6 * SR)], .1, .6), *[(rate(pick_cut('neck_crack', j % 5), .8), .3 + .42 * j, .35) for j in range(5)]); swing = layer((fade(bend(hp(lp(load('wind.mp3', 2, 5), 1400), 160), lambda t: .6 + 2.6 * t)[:, :int(.6 * SR)], .25, .1), 0, 1), (bend(CLOTH(4, 1.1, .7), lambda t: .6 + t), 0, .7)); hit = layer((kick(7, 1, .55), 0, 1), (CLOTH(0, .55, .8), 0, .8), (rate(pick_cut('board', 1), .55), 0, .5), (clip(kick(5, 2, .8), .25), .12, .5), (rate(pick_cut('neck_crack', 1), .8), .05, .5))
+    gap = layer((bend(CLOTH(5, .5, 2.4, 1700), lambda t: .8 - .15 * t), 0, 1), (lp(rate(pick_cut('squeak', 6), .35), 1500)[:, :int(2 * SR)], .1, .5), (rate(pick_cut('neck_crack', 3), .7), .7, .4), (rate(pick_cut('neck_crack', 0), .8), 1.5, .3))
+    return [fade(room(x, .22, .35)[:, :int(1.35 * SR)], .12, .5) for x in dr] + [fade(room(heard(x, .5), .3, .5)[:, :int(1 * SR)], .001, .5) for x in flop] + [fade(room(lift, .3, .5)[:, :int(2.8 * SR)], .15, .8), fade(room(swing, .2, .3)[:, :int(.75 * SR)], .1, .15), fade(room(heard(hit, .6), .4, .7)[:, :int(1.3 * SR)], .001, .6), fade(room(gap, .3, .4)[:, :int(2.4 * SR)], .1, .7)]
+@loop('neck_slide', -21)
+def _():  # 바닥에 이어서 끌리는 마찰음. 빠르기는 끄는 빠르기에 맞춰 바뀐다
+    n = 6.6; o = np.zeros((1, int(n * SR))); [put(o, fade(CLOTH(i, .45 + .05 * (i % 3), 1.8, 1500), .5, .7), i * .6, .8) for i in range(11)]; [put(o, clip(lp(rate(load(('Cabasa1_Rub_v2_rr2_Mid.wav', 'Cabasa1_Rub_v1_rr2_Mid.wav')[i % 2]), .4), 1500), .7, .2, .3), .3 + i * .73, .3) for i in range(9)]; [put(o, clip(kick(3, 1 + i % 2, .7, 380), .16), .1 + i * .47 + .1 * ((i * 5) % 3), .22) for i in range(14)]; return o
+@shot('clock_run', .88)
+def _():  # 0 시계가 깨어난다, 1 부품이 물린다, 2 목걸이 쇠고리가 닫힌다, 3 태엽이 급히 감긴다, 4~5 추가 지나간다, 6 바늘이 넘어간다, 7 헛돈다
+    G = lambda a, b, r: rate(load('gears.mp3', a, b), r); R = lambda i, r: rate(pick_cut('ratchet', i), r)
+    wake = layer((bend(G(0, 6, .6), lambda t: min(1, .25 + .4 * t))[:, :int(3 * SR)], 0, .9), (rate(pick_cut('switch', 2), .5), 0, .8), (lp(IRONS(0, .5), 1700), .4, .5), (rate(pick_cut('groan', 0), .8)[:, :int(3 * SR)], .1, .5), *[(rate(pick_cut('knock', j % 2), .5), 1 + .8 * j, .7) for j in range(3)]); fit = layer((lp(IRONS(3, .7, 3), 2600), 0, .9), (R(4, .9)[:, :int(.7 * SR)], .1, .7), (rate(pick_cut('lock', 1), .6), .35, .9), (kick(5, 1, .7), .35, .7))
+    ring_ = layer((R(1, 1.2)[:, :int(.9 * SR)], 0, .6), (lp(sat(rate(pick_cut('squeak', 2), .6), 2), 2600)[:, :int(.9 * SR)], 0, .5), (IRONS(1, .55, 4), .8, 1), (kick(7, 1, .6), .8, .9), (rate(pick_cut('lock', 2), .5), .85, .8)); wind = layer(*[(R(i % 4, .9 + .09 * i)[:, :int(.4 * SR)], .32 * i, .5 + .06 * i) for i in range(8)], (bend(G(2, 8, .8), lambda t: .8 + .35 * t)[:, :int(2.9 * SR)], 0, .8), (bend(lp(load('motor.mp3', 0, 5), 1300), lambda t: .7 + .2 * t)[:, :int(2.8 * SR)], 0, .4))
+    W = [layer((fade(bend(lp(load('wind.mp3', 1 + i, 4 + i), 900), lambda t: 1.2 + 1.8 * np.sin(min(1, t * 1.2) * np.pi))[:, :int(.95 * SR)], .35, .4), 0, 1), (rate(pick_cut('knock', i), .42), .42, .7), (lp(IRONS(4, .45), 900), .42, .3)) for i in range(2)]; hand = layer((rate(pick_cut('knock', 0), .7), 0, .7), (R(4, 1)[:, :int(.5 * SR)], .05, .7), (rate(pick_cut('tine', 0), .8), .4, .3), (lp(IRONS(2, .9), 2400), .4, .4)); miss = layer((IRONS(1, .7, 3), 0, .8), (bend(G(0, 5, 1), lambda t: max(.1, 1 - .3 * t))[:, :int(2.4 * SR)], .1, .7), (R(2, .8)[:, :int(1.4 * SR)], .2, .5))
+    return [fade(room(wake, .4, .9)[:, :int(3.6 * SR)], .002, .8), fade(room(fit, .4, .6)[:, :int(1.5 * SR)], .001, .6), fade(room(heard(ring_, .5), .4, .8)[:, :int(2 * SR)], .001, .8), fade(room(wind, .4, .6)[:, :int(3 * SR)], .01, .4)] + [fade(room(x, .3, .6)[:, :int(1.2 * SR)], .05, .3) for x in W] + [fade(room(hand, .35, .5)[:, :int(1.2 * SR)], .001, .5), fade(room(miss, .4, .7)[:, :int(2.6 * SR)], .001, .9)]
+@shot('clock_bell', .92)
+def _():  # 0 시계의 낮은 종, 1 특수 작동의 첫 종(더 크고 길다), 2 종 안쪽의 목화 종
+    return [room(toll(.52, 4.6), .5, 1.4), room(layer((toll(.42, 6.4), 0, 1), (toll(.63, 4), .06, .4)), .55, 1.8), fade(rate(pick_cut('sheep_bell', 3), .7)[:, :int(3 * SR)], .001, 1)]
+@shot('clock_hit', .95)
+def _():  # 0 추가 목을 친다(가장 큰 충돌), 1 되돌아온 두 번째, 2 목 안의 뼈대가 차례로 무너진다, 3 고리가 벌어진다
+    big = layer((sub(.38), 0, 1.1), (kick(7, 1, .48), 0, 1), (sat(rate(pick_cut('slam', 1), .65), 4), 0, .8), (IRONS(2, .42, 5), 0, 1), (IRONS(1, .6, 4), .015, .7), (IRONS(3, .38, 3), .04, .8), (toll(.4, 5), .01, .7), (CLOTH(4, .8, .8), .03, .5), (rate(pick_cut('neck_crack', 1), .7), .06, .8), (rate(pick_cut('neck_crack', 3), .8), .16, .6), (rate(pick_cut('sheep_bell', 0), 1.3), .02, .3)); two = layer((kick(7, 2, .55), 0, 1), (IRONS(0, .5, 4), 0, .9), (toll(.5, 3), 0, .4), (rate(pick_cut('neck_crack', 2), .7), .04, .8), (CLOTH(1, .7, .8), .02, .5))
+    fall = layer(*[(rate(pick_cut('neck_crack', j % 5), .75 + .05 * j), .05 + .17 * j - .006 * j * j, .7 + .04 * j) for j in range(8)], (CLOTH(2, .45, 2.2), .1, .8), (kick(5, 1, .6), 1.3, .9), (clip(kick(3, 1, .7), .2), 1.5, .5)); ope = layer((IRONS(1, .5, 3), 0, .9), (lp(sat(rate(pick_cut('squeak', 9), .5), 2), 2600)[:, :int(1.2 * SR)], .05, .6), (IRONS(4, .7), .9, .6))
+    return [fade(room(heard(big, .6), .55, 2)[:, :int(5 * SR)], .001, 2.4), fade(room(heard(two, .5), .5, 1.2)[:, :int(2.6 * SR)], .001, 1.2), fade(room(fall, .35, .6)[:, :int(2.5 * SR)], .002, .7), fade(room(ope, .4, .8)[:, :int(2.1 * SR)], .001, .8)]
+@shot('rage_sheep', .9)
+def _():  # 0 변이의 완성: 꺾인 목으로 숨이 새고 울음이 거꾸로 넘어간다, 1 추격을 알린다, 2~4 짧게 터지는 울음, 5 목을 치켜들며 숨을 들이켠다, 6 늘어진 목이 풀리며 웅얼거린다
+    B = lambda i, r, a=.1, n=2.4: sat(rate(pick_cut('sheep_bleat', i), r), 3)[:, int(a * SR):int((a + n) * SR)]; H = lambda i, r, n=3: lp(rate(pick_cut('sheep_breath', i), r), 2600)[:, :int(n * SR)]; D = lambda f, r: rate(load(f), r); ps = lambda k, r, n: rate(load(f'BowedPsaltery_{k}_Main_LongBow_rr1.wav', .2, 6), r)[:, :int(n * SR)]
+    wake = layer((H(1, .6, 4), 0, .9), (bend(B(2, .42, .1, 4), lambda t: .6 + .22 * t), .4, .9), (bend(B(4, .36, .1, 4), lambda t: 1.1 - .12 * t), 1.1, .7), (lp(D('Didgeridoo1_Phrase1_Main.wav', .7), 900)[:, :int(4 * SR)], .2, .5), *[(rate(pick_cut('neck_crack', j), .7), .6 + .5 * j, .5) for j in range(5)], (bend(ps('Fs4', .4, 4), lambda t: .8 + .1 * t), .3, .25)); call = layer((bend(B(4, .62, .05, 2.6), lambda t: 1.3 - .35 * min(1.4, t)), 0, 1), (bend(B(2, .4, .1, 2.6), lambda t: 1.15 - .15 * t), .04, .8), (lp(D('Didgeridoo1_Bark1_Main_rr3.wav', .8), 1200), 0, .7), (sub(.5), 0, .5), (rate(pick_cut('sheep_bell', 0), .6), .02, .4))
+    burst = [layer((fade(bend(B(i, r, .1, .9), lambda t: 1.35 - .5 * t), .006, .3), 0, 1), (rate(pick_cut('neck_crack', i), 1.1), 0, .6), (lp(D('Didgeridoo1_BarkDown2_Main.wav', 1), 1200)[:, :int(.7 * SR)], 0, .4)) for i, r in ((0, .75), (1, .62), (3, .85))]
+    suck = layer((fade(H(0, 1.1, 1.6)[:, ::-1], .7, .1), 0, 1), (bend(CLOTH(2, .6, 1.5), lambda t: .6 + .5 * t), 0, .6), (rate(pick_cut('neck_crack', 0), .9), .15, .5), (rate(pick_cut('neck_crack', 4), 1), .6, .6), (fade(bend(B(1, .6, .2, 1.2), lambda t: .7 + .6 * t), .5, .1), .1, .6)); loosen = layer((bend(B(3, .5, .1, 2.2), lambda t: 1 - .2 * t), 0, .8), (H(2, .8, 2.4), .1, .7), (rate(pick_cut('sheep_bell', 1), .7), .3, .3))
+    return [fade(room(wake, .5, 1.3)[:, :int(4.8 * SR)], .1, 1.3), fade(room(call, .5, 1.3)[:, :int(3 * SR)], .004, 1.2)] + [fade(room(x, .4, .6)[:, :int(1.4 * SR)], .003, .5) for x in burst] + [fade(room(suck, .3, .4)[:, :int(1.5 * SR)], .05, .1), fade(room(loosen, .35, .5)[:, :int(2.4 * SR)], .03, .8)]
+@loop('hunt_sheep', -20)
+def _():  # 고장 난 시계의 추격: 똑딱이 넷에 한 번씩 비고, 그 자리마다 무언가 끌린다. 여덟 마디마다 낮은 종
+    b = .31; n = 64; o = np.zeros((1, int(n * b * SR)))
+    for i in range(n):
+        j = i % 4; u = i * b + (.05 if j == 2 else 0)
+        if j == 3: put(o, fade(CLOTH(i // 4, .6, .5, 1700), .12, .25), u - .1, .75)
+        else: put(o, clip(rate(pick_cut('knock', i % 2), .5 + .06 * (j == 1)), .4), u, (.9, .55, .7)[j]); put(o, clip(hp(IRONS(i, 1.1), 500), .08), u, .16)
+        if j == 0: put(o, clip(kick(7, 1 + i // 8 % 2, .62), .4), u, .85)
+        if j == 2 and i % 8 == 6: put(o, clip(kick(5, 1, .7), .3), u + b / 2, .5)
+        if i % 16 == 0: put(o, toll(.44 + .03 * (i // 16 % 2), 4.4), u, .36)
+        if i % 16 == 11: put(o, fade(bend(sat(rate(pick_cut('sheep_bleat', i // 16), .42), 2)[:, :int(1.8 * SR)], lambda t: 1.1 - .2 * t), .2, .7), u, .3)
+    put(o, fade(rate(load('BowedPsaltery_C4_Main_LongBow_rr1.wav', .3, 6), .4)[:, :int(8 * SR)], 1.6, 2.6), 1, .15); put(o, fade(rate(load('BowedPsaltery_Fs4_Main_LongBow_rr1.wav', .3, 6), .4)[:, :int(8 * SR)], 1.6, 2.6), 10.5, .15); return o
+
 
 def save(name, x, kbps):
     x = np.asarray(x, np.float32); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(x.shape[0]), '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', os.path.join(OUT, name + '.mp3')], input=x.T.tobytes(), check=True)

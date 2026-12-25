@@ -9,6 +9,7 @@ import { tread } from './apex.js';
 const { hypot, atan2, sin, cos, abs, min, max, PI } = Math;
 export const rnd = (a, b) => a + Math.random() * (b - a), wrap = a => atan2(sin(a), cos(a)), pick = a => a[Math.floor(Math.random() * a.length)];
 const breath = () => new Promise(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); // 한 프레임 쉬어 간다
+const SOLID = { x: 0, y: 0, z: 0, r: .13 }, skim = c => c.y0 > SOLID.y + .35 || c.id === 'play'; // 끌리는 목이 벽과 가구에 걸리는 판정 (monsters/drag.js)
 const noPlay = { skip: c => c.id === 'play' };
 
 export class Monster {
@@ -20,7 +21,7 @@ export class Monster {
   load() {
     const g = this.g; return this.loading ??= (async () => {
       const [{ default: spec }, model] = await Promise.all([import(`../monsters/${this.id}.js`), loadModel(this.id, g.phone)]); for (const t of model.maps) { await breath(); g.renderer.initTexture(t); } await breath(); g.warm?.upload(model.geo); await breath();
-      const a = new Actor(model, spec, g.mats.uniforms, { shells: g.phone ? 4 : 9, ground: (x, z, y) => this.flat ? 0 : this.mode === 'grab' || this.aboard ? y : g.world.ground(x, z, y + .6)?.y ?? y, on: (n, d) => this.live && this.signal(n, d) }); this.model = model; this.fig.add(a.root); await g.renderer.compileAsync?.(a.root, g.camera, g.scene).catch(() => {}); this.actor = a; g.mut?.wear(this, true); return a;
+      const a = new Actor(model, spec, g.mats.uniforms, { shells: g.phone ? 4 : 9, ground: (x, z, y) => this.flat ? 0 : this.mode === 'grab' || this.aboard ? y : g.world.ground(x, z, y + .6)?.y ?? y, on: (n, d) => this.live && this.signal(n, d) }); a.solid = (q, r) => { const o = SOLID; o.x = q.x; o.y = q.y - .2; o.z = q.z; o.r = r; if (g.world.resolve(o, skim)) { q.x = o.x; q.z = o.z; } }; this.model = model; this.fig.add(a.root); await g.renderer.compileAsync?.(a.root, g.camera, g.scene).catch(() => {}); this.actor = a; g.mut?.wear(this, true); return a;
     })().catch(e => { console.warn('몬스터를 불러오지 못했습니다', this.id, e); this.failed = true; });
   }
   // 재질은 버리지 않는다. 버리면 셰이더까지 지워져 다음 몬스터가 나올 때 다시 만드느라 화면이 멈춘다

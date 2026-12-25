@@ -42,7 +42,8 @@ export class Senses {
     const m = this.m, g = m.g, b = m.body, p = g.player.body, s = this.s; this.cover = 0; this.lamp = 0; this.why = 'hidden'; if (g.hidden) return 0; const dx = p.x - b.x, dz = p.z - b.z, d = hypot(dx, dz), fov = min(PI, s.fov * half), off = abs(wrap(atan2(dx, dz) - m.head)); this.why = 'away'; if (abs(p.y - b.y) > 14) return 0;
     if (off > fov && d > (hot ? 3 : 1.5)) return 0; const v = hypot(g.player.vx, g.player.vz), L = lightOn(g), e = g.eye, torch = g.torchOn, facing = torch && cos(atan2(-(b.x - e.x), -(b.z - e.z)) - e.yaw) > .93, run = v > 5, near = mix(s.dark, s.sight, min(1, L * 1.15));
     const R = hot ? s.hold * mix(HOLD.dark, 1, min(1, L * 1.6 + (torch ? .4 : 0))) * (v < .4 ? HOLD.still : 1) : max(near, torch ? s.sight * .55 : 0) * far * (facing ? 1.2 : 1) * (run ? 1.3 : v > 2.3 ? 1 : .85); // 달리는 윤곽과 손전등 불빛은 어둠 속에서도 멀리 보인다
-    this.why = 'far'; if (d > R) return 0; const from = { x: b.x, y: b.y + (m.actor?.spec.height ?? 1.9) * .85, z: b.z }; let n = 0; for (const h of [1.6, 1.05, .45]) if (clear(g.world, from, { x: p.x, y: p.y + h, z: p.z }, through)) n++; this.cover = n / 3; this.why = 'blocked'; if (!n) return 0; this.why = ''; if (facing) this.lamp = 1;
+    this.why = 'far'; if (d > R) return 0; const from = m.eyeAt?.() ?? { x: b.x, y: b.y + (m.actor?.spec.height ?? 1.9) * .85, z: b.z }; // 목화는 목을 뻗은 자리에서 본다 (hunters.js)
+    let n = 0; for (const h of [1.6, 1.05, .45]) if (clear(g.world, from, { x: p.x, y: p.y + h, z: p.z }, through)) n++; this.cover = n / 3; this.why = 'blocked'; if (!n) return 0; this.why = ''; if (facing) this.lamp = 1;
     if (hot) return max(.2, (n / 3) * (1 - (d / R) ** 2)); const move = run ? 1.5 : v > 2.3 ? 1 : v > .4 ? .72 : .5, edge = off < fov * .5 ? 1 : .5; return min(1, (n / 3) * edge * move * (1 - (d / R) ** 1.6) * (d < 5 ? 1.8 : 1));
   }
   // 0.1초마다 본다. aware가 1이 되면 발견. keen = 지금 얼마나 곤두서 있는지

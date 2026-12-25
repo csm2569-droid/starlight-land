@@ -1,6 +1,6 @@
 // 뼈대 조종: 몸통은 각도로, 팔다리와 목은 끝점(손, 발, 머리)을 정하면 관절이 따라온다. 좌표는 몬스터 기준(발밑이 원점, +z가 앞)
 import * as THREE from 'three';
-const { sin, cos, hypot, PI, min, max, floor, abs, atan2 } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(), q1 = Q(), q2 = Q(), q3 = Q(), v1 = V(), v2 = V();
+const { sin, cos, hypot, PI, min, max, floor, abs, atan2 } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), E = new THREE.Euler(), q1 = Q(), q2 = Q(), q3 = Q(), v1 = V(), v2 = V(), v3 = V();
 export const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), rnd = (a, b) => a + Math.random() * (b - a), wrap = a => atan2(sin(a), cos(a)), fract = v => v - floor(v);
 export const euler = (x, y = 0, z = 0) => Q().setFromEuler(E.set(x, y, z, 'YXZ'));
 // 부드럽게 흔들리는 불규칙한 값 (-1~1)
@@ -27,6 +27,8 @@ export class Rig {
     for (let it = 0; it < 9; it++) { P[n].copy(T); for (let i = n - 1; i >= 0; i--) P[i].sub(P[i + 1]).normalize().multiplyScalar(L[i]).add(P[i + 1]); P[0].copy(A); for (let i = 0; i < n; i++) P[i + 1].sub(P[i]).normalize().multiplyScalar(L[i]).add(P[i]); }
     for (let i = 0; i < n; i++) { const b = B[i], pq = this.b[b.parent].Q; b.P.copy(P[i]); const base = q2.copy(pq).multiply(b.q); v1.copy(D[i]).applyQuaternion(base); v2.copy(P[i + 1]).sub(P[i]).normalize(); b.Q.setFromUnitVectors(v1, v2).multiply(base); if (b.ik) { base.copy(pq).multiply(b.ik); v1.copy(D[i]).applyQuaternion(base); q3.setFromUnitVectors(v1, v2).multiply(base); if (q3.angleTo(b.Q) > .02) b.Q.copy(q3.slerp(b.Q, this.ease)); } b.q.copy(pq).invert().multiply(b.Q); (b.ik ??= Q()).copy(b.q); } return P[n]; // 많이 접힌 관절이 한순간에 뒤집히지 않도록 지난 자세에서 이어서 돌린다
   }
+  // 사슬의 마디를 정해 준 점마다 그대로 놓는다. 마디의 길이도 점 사이에 맞춘다 (drag.js)
+  chain(names, tip, P) { const B = names.map(n => this.b[n]); this.one(B[0]); P[0].copy(B[0].P); for (let i = 0; i < B.length; i++) { const b = B[i], pq = this.b[b.parent].Q; v3.copy(i + 1 < B.length ? B[i + 1].at : tip).sub(b.at); const l = v3.length(); v3.divideScalar(l); b.P.copy(P[i]); v2.copy(P[i + 1]).sub(P[i]); b.k = max(.05, v2.length() / l); v2.normalize(); const base = q2.copy(pq).multiply(b.q); v1.copy(v3).applyQuaternion(base); b.Q.setFromUnitVectors(v1, v2).multiply(base); if (b.ik) { base.copy(pq).multiply(b.ik); v1.copy(v3).applyQuaternion(base); q3.setFromUnitVectors(v1, v2).multiply(base); b.Q.copy(q3.slerp(b.Q, this.ease * .3)); } b.q.copy(pq).invert().multiply(b.Q); (b.ik ??= Q()).copy(b.q); } }
   tip(n, x, y, z) { const b = this.b[n]; return V(x, y, z).sub(b.at).applyQuaternion(b.Q).add(b.P); }
   commit() { for (const b of this.list) { const p = b.parent && this.b[b.parent]; b.node.position.copy(b.o); if (p) b.node.position.multiplyScalar(p.k); b.node.position.add(b.add); b.node.quaternion.copy(b.q); } }
 }

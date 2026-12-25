@@ -9,9 +9,12 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { rnd, wrap, pick } from './monster.js';
 import { Hunter } from './brain.js';
 import { creepUp } from './apex.js';
+import { clear } from './sight.js';
+import { DRAG, LONGNECK } from '../data/sheep.js';
 import { clamp } from '../monsters/rig.js';
 
 const { hypot, atan2, sin, cos, abs, min, max, floor, PI } = Math;
+const THIN = { skip: c => c.id === 'play' || c.type === 'cyl' && c.r < .22 }; // 가는 기둥은 시야를 막지 않는다
 const moving = g => hypot(g.player.vx, g.player.vz);
 // ── 변이로 얻는 행동: 3차 변이부터 쫓는 동안 쓴다 (brain.js의 special). run이 false면 끝, 'go'면 하면서 계속 달린다 ──
 // 래빗: 웅크렸다가 크게 뛰어 덮친다. 뛰는 동안에는 방향을 바꾸지 못한다
@@ -171,22 +174,101 @@ export class Clown extends Hunter {
 }
 
 export class Sheep extends Hunter {
-  skill(d) { return d > 3 && d < 16 ? call(this) : null; }
+  skill(d) { return !this.long && d > 3 && d < 16 ? call(this) : null; }
   constructor(g) { super(g, 'sheep', { face: ['head', 0, 0, .12], hold: .9 }); this.hidesToCheck = 1; this.cry = '옆으로 벗어나 소리를 죽여야 한다'; }
+  special(dt, d) { return this.rage ? false : super.special(dt, d); }
+  start() { this.nk = this.rg = null; this.reach8 = null; this.stand8 = 0; }
   ears() { return this.pace > .3 ? .9 : 1.1; }
   keen() { return this.eyes.lamp ? 1.8 : 1; } // 정면에서 비추는 빛에는 민감하다
-  perk() { this.sing('sheep_bell', { gain: .5, rate: 1, ref: 5 }, 'chest'); this.g.hint('sheep', '작은 소리에도 고개를 든다. 대신 옆은 잘 보지 못하는 것 같다.'); }
+  perk() { if (this.rage) return this.sing('rage_sheep', { cut: 6, gain: .8, rate: rnd(.9, 1.05), ref: 9, solid: false, raw: true }); this.sing('sheep_bell', { gain: .5, rate: 1, ref: 5 }, 'chest'); this.g.hint('sheep', '작은 소리에도 고개를 든다. 대신 옆은 잘 보지 못하는 것 같다.'); }
+  // ── 첫 추격 (play/teacup.js) ── 목을 몸보다 먼저 부린다. 손잡이는 monsters/sheep.js의 crane
+  //   달릴 때는 목이 좌우로 흔들리다 갑자기 방향을 바꾼다(run). 가끔 몸을 세운 채 목만 높이 들거나 길게 뻗어 살핀다(crane, point). 이때가 거리를 벌릴 틈이다
+  //   놓치면 모퉁이나 문틈으로 목만 먼저 내밀어 본다(peek). 보는 것은 언제나 실제로 머리가 있는 자리에서이고, 벽은 뚫어 보지 못한다
+  get long() { return !!(this.eerie || this.rage); }
+  eyeAt() { const a = this.actor, b = this.body; if (!this.long || !a) return null; const q = a.at('head', 0, .05, .2); q.y = max(q.y, b.y + .5); return clear(this.g.world, { x: b.x, y: b.y + 1.7, z: b.z }, q, THIN) ? q : null; }
+  crane() { const a = this.actor; if (!a) return { v: {} }; if (!a.crane || a.crane.own !== this) a.crane = { own: this, w: 0, v: { x: 0, y: 2.4, z: 1.1 }, long: 1.9, fast: 6, aim: 1, roll: 0, pitch: 0, yaw: 0 }; return a.crane; }
+  // 목이 닿을 수 있는 데까지만. 사이에 벽이 있으면 그 앞에서 멈춘다
+  within(q, far) { const b = this.body, y = b.y + 1.75, dx = q.x - b.x, dz = q.z - b.z, L = hypot(dx, dz) || 1, W = this.g.world; let k = min(1, far / L); for (; k > .15; k -= .12) if (clear(W, { x: b.x, y, z: b.z }, { x: b.x + dx * k * 1.08, y: q.y, z: b.z + dz * k * 1.08 }, THIN)) break; return { x: b.x + dx * k, y: q.y, z: b.z + dz * k }; }
+  stalk(dt, d) {
+    const N = this.nk ??= { st: 'run', t: 0, in: rnd(2.5, 4.5), side: 1, flip: 0, amp: .4, y: 2 }, C = this.crane(), M = this.mem ?? this.g.player.body, b = this.body, r = wrap(atan2(M.x - b.x, M.z - b.z) - this.yaw), ra = max(-1.5, min(1.5, r)); N.t += dt; C.w = min(1, C.w + dt * 2.2); C.p = null; C.aim = 1; this.act = 'chase';
+    if (N.st === 'run') {
+      if ((N.flip -= dt) < 0) { N.flip = rnd(.28, 1.05); N.side = Math.random() < .8 ? -N.side : N.side; N.amp = rnd(.15, 1); N.y = this.tight > .5 ? 1.6 : rnd(1.15, 2.6); if (N.amp > .65 && d < 30) this.sing('neck_crack', { cut: floor(rnd(0, 5)), gain: .4, rate: rnd(.95, 1.2), ref: 6 }); } const L = max(1.25, min(2.5, d - 1.1)), w = N.side * N.amp * (this.tight > .5 ? .25 : 1); C.fast = 9; C.long = 1.55; C.v = { x: sin(ra) * L + cos(ra) * w * 1.15, y: N.y + .15 * sin(this.t * 7), z: .35 + cos(ra) * L - sin(ra) * w * 1.15 }; C.roll = w * .75; if ((N.in -= dt) < 0 && d > 5.5) { N.st = d < 11 && this.straight && Math.random() < .5 ? 'point' : 'crane'; N.t = 0; N.hold = rnd(...LONGNECK.hold); N.y0 = b.y; this.v *= .4; this.sing('neck_crack', { cut: 6, gain: .7, rate: N.st === 'crane' ? 1.05 : .9, ref: 8, solid: false }); this.g.hint('neck', '몸을 세우고 목만 들었다. 지금 가려진 곳으로 벗어나자.'); return 0; }
+      return N.go > 0 ? ((N.go -= dt), 7) : d > 15 ? 6.1 : 5.1 + .6 * sin(this.t * 1.7);
+    }
+    const u = min(1, N.t / .7); if (N.st === 'crane') { C.fast = 5; C.long = 2.1; C.v = { x: sin(ra) * .8 + .25 * sin(N.t * 2.2), y: 2.2 + 1.5 * u, z: .4 + cos(ra) * .8 }; C.roll = .5 * sin(N.t * 1.3) * N.side; } else { const L = min(LONGNECK.far, max(1.4, d - 1.7)) * u, q = this.within({ x: b.x + sin(this.yaw + ra) * L, y: b.y + 1.65, z: b.z + cos(this.yaw + ra) * L }, L); C.fast = 4.5; C.long = 2.3; C.p = q; C.roll = -1.1 * N.side * max(0, min(1, N.t * 2 - 1)); }
+    if (N.t > .7 + N.hold) { N.st = 'run'; N.t = 0; N.in = rnd(...LONGNECK.crane); N.go = rnd(.7, 1.2); N.flip = 0; } return 0;
+  }
+  // 살피는 중: 다음 모퉁이나 문 너머로 머리를 먼저 보낸다. 몸은 그동안 움직이지 않는다
+  peeking(dt) {
+    const N = this.nk ??= { st: 'go', t: 0, look: rnd(1, 2.5) }, C = this.crane(), b = this.body, g = this.g; N.t += dt; if (N.st === 'peek' || N.st === 'high') {
+      const u = min(1, N.t / .8), out = N.t > N.hold ? max(0, 1 - (N.t - N.hold) / .7) : 1; C.w = max(.001, min(u * 2, out)); C.fast = 4; C.long = 2.3; C.aim = 1; if (N.st === 'peek') { C.p = this.within(N.q, LONGNECK.far); C.roll = N.side * .8; const a = N.a + .7 * sin((N.t - .8) * 2.1); this.gaze = { x: N.q.x + sin(a) * 6, y: N.q.y - .3, z: N.q.z + cos(a) * 6 }; } else { C.p = null; C.v = { x: .3 * sin(N.t * 1.4), y: 2.4 + 1.2 * u, z: .8 }; C.roll = .3 * sin(N.t); const a = this.yaw + 1.3 * sin(N.t * 1.6) * N.side; this.gaze = { x: b.x + sin(a) * 9, y: b.y + 1, z: b.z + cos(a) * 9 }; }
+      if (N.t > N.hold + .7) { N.st = 'go'; N.t = 0; N.look = rnd(...LONGNECK.peek); C.w = 0; } return true;
+    }
+    if ((N.look -= dt) > 0) return false; const P = this.path, c = P?.[this.leg], n = P?.[this.leg + 1], eye = { x: b.x, y: b.y + 1.7, z: b.z }, L = c ? hypot(c.x - b.x, c.z - b.z) : 9; let q = null; if (n && L > .8 && L < 3) { const k = min(1, 1.1 / (hypot(n.x - c.x, n.z - c.z) || 1)), e = { x: c.x + (n.x - c.x) * k, y: c.y + 1.55, z: c.z + (n.z - c.z) * k }; if (!clear(g.world, eye, { x: n.x, y: n.y + 1.4, z: n.z }, THIN)) q = { e, a: atan2(n.x - c.x, n.z - c.z) }; } const door = !q && g.doors.near(b, 3).find(o => g.doors.opened(o) && hypot(o.x - b.x, o.z - b.z) > .9); if (door) { const a = atan2(door.x - b.x, door.z - b.z); if (Math.abs(wrap(a - this.yaw)) < 1.2) q = { e: { x: door.x + sin(a) * .7, y: b.y + 1.5, z: door.z + cos(a) * .7 }, a }; }
+    if (!q && (N.look > -2.5 || g.sound.space.building(b))) return false; Object.assign(N, { st: q ? 'peek' : 'high', t: 0, hold: rnd(1.5, 2.4), q: q?.e, a: q?.a, side: pick([-1, 1]) }); this.v *= .3; if (this.d < 28) this.sing('neck_crack', { cut: 5 + (q ? 1 : 0), gain: .45, rate: rnd(.9, 1.05), ref: 6 }); return true;
+  }
+  travel(q, sp, dt, back) { if (this.rage) return this.haul(q, sp, dt, back); if (this.eerie && this.mode !== 'chase' && this.peeking(dt)) return false; return super.travel(q, sp, dt, back); }
   // 느리게 다가오다가, 어느 순간 한꺼번에 거리를 좁힌다
-  drive(dt) { if ((this.surge = (this.surge ?? 0) - dt) < -this.creep) { this.surge = rnd(1.4, 2.4); this.creep = rnd(1.2, 2.6); this.sing('sheep_bell', { gain: .7, rate: 1.1, ref: 6 }, 'chest'); } return this.surge > 0 ? 7.4 : 2.3; }
-  menace() { this.sing('sheep_breath', { gain: 1.1, rate: 1.2, ref: 4 }); }
-  lunge() { this.surge = 1.6; this.creep = rnd(1.2, 2.6); this.sing('sheep_bleat', { cut: 4, gain: 1.1, rate: .85, ref: 9, solid: false }); }
+  drive(dt, d) { if (this.rage) return this.fury(dt, d); if (this.eerie) return this.stalk(dt, d); if ((this.surge = (this.surge ?? 0) - dt) < -this.creep) { this.surge = rnd(1.4, 2.4); this.creep = rnd(1.2, 2.6); this.sing('sheep_bell', { gain: .7, rate: 1.1, ref: 6 }, 'chest'); } return this.surge > 0 ? 7.4 : 2.3; }
+  menace() { if (this.rage) return this.sing('rage_sheep', { cut: pick([2, 3, 4]), gain: .9, rate: rnd(.92, 1.08), ref: 11, solid: false, raw: true }); this.sing('sheep_breath', { gain: 1.1, rate: 1.2, ref: 4 }); }
+  lunge() { if (this.rage) { this.rg = null; return this.sing('rage_sheep', { cut: 1, gain: 1.1, rate: rnd(.95, 1.05), ref: 16, solid: false, raw: true }); } this.surge = 1.6; this.creep = rnd(1.2, 2.6); this.sing('sheep_bleat', { cut: 4, gain: 1.1, rate: .85, ref: 9, solid: false }); }
   // 어둠 속에서 목만 뻗어 더듬는다. 아주 가까이 지나갈 때 움직이면 들킨다
-  search(dt, d) { super.search(dt, d); if (this.mode === 'search') { this.act = 'walk'; this.peer = 1; } if (!this.g.hidden && d < 2 && moving(this.g) > 2.5) this.spotted(); }
+  search(dt, d) { if (this.reach8) return this.probing(dt, d); super.search(dt, d); if (this.rage) return void (this.act = 'watch'); if (this.mode === 'search') { this.act = 'walk'; this.peer = this.long ? 0 : 1; } if (!this.g.hidden && d < 2 && moving(this.g) > 2.5) this.spotted(); }
   fold() { super.fold(); this.sing('sheep_bleat', { cut: 3, gain: .6, rate: .8, ref: 7 }); }
   leaving(dt, d) { this.act = 'leave'; if (this.t > 4.5 && (!this.seen || d > 20) || d > 50) this.vanish(); }
-  shift(m) { this.peer = m === 'probe' || m === 'tail' || m === 'alert' ? .8 : m === 'haunt' ? 1 : 0; }
-  footfall(o) { if (o.speed !== .6 && Math.random() < .16) this.sing('sheep_bell', { gain: .25, rate: rnd(.9, 1.05), ref: 5, tone: 3600 }, 'chest'); }
-  murmur(dt, d) { const k = this.g.sound.director, hunt = this.mode === 'search' || this.mode === 'probe'; if (this.mode === 'idle') return; if (d < 60 && this.calm) this.every('bleat', dt, 8, 19, () => this.sing('sheep_bleat', { from: [0, 1, 2, 3], gain: .5 * k.lift(1.9, 4), rate: rnd(.8, 1), ref: 8, tone: 3000, send: 1 }), 2); if (d < 20 && this.mode !== 'leave') this.every('breath', dt, hunt ? 3.5 : 6, hunt ? 6.5 : 11, () => this.sing('sheep_breath', { gain: .75 * this.near(.7), rate: rnd(.9, 1.05), ref: 2.8 }), 1.2); }
+  shift(m) { if (this.rage) { if (m !== 'chase') { this.rg = null; this.quick = 1; } if (m !== 'search') this.reach8 = null; this.stand8 = 0; this.rest8(); } this.nk = null; const C = this.actor?.crane; if (C?.own === this && m !== 'chase') C.w = 0; this.peer = this.long ? 0 : m === 'probe' || m === 'tail' || m === 'alert' ? .8 : m === 'haunt' ? 1 : 0; }
+  footfall(o) { if (this.rage) return; if (o.speed !== .6 && Math.random() < .16) this.sing('sheep_bell', { gain: .25, rate: rnd(.9, 1.05), ref: 5, tone: 3600 }, 'chest'); }
+  murmur(dt, d) { if (this.rage) { if (d < 34 && this.mode !== 'chase' && this.mode !== 'leave') this.every('mut', dt, 4, 9, () => this.sing('rage_sheep', { cut: 6, gain: .6 * this.near(.6), rate: rnd(.88, 1.05), ref: 6, raw: true }), 2); return; } const k = this.g.sound.director, hunt = this.mode === 'search' || this.mode === 'probe'; if (this.mode === 'idle') return; if (d < 60 && this.calm) this.every('bleat', dt, 8, 19, () => this.sing('sheep_bleat', { from: [0, 1, 2, 3], gain: .5 * k.lift(1.9, 4), rate: rnd(.8, 1), ref: 8, tone: 3000, send: 1 }), 2); if (d < 20 && this.mode !== 'leave') this.every('breath', dt, hunt ? 3.5 : 6, hunt ? 6.5 : 11, () => this.sing('sheep_breath', { gain: .75 * this.near(.7), rate: rnd(.9, 1.05), ref: 2.8 }), 1.2); }
+  // ── 목이 무너진 뒤의 추격 (play/clock.js, monsters/drag.js) ── 목은 바닥에 끌려온다. 보는 것은 여전히 실제로 머리가 있는 자리에서다. 바닥에 있을 때는 낮고, 들면 멀리 본다
+  //   끌며 달리기(run): 목이 모퉁이나 가구에 걸리면 느려진다 → 갑자기 멈춰 목을 천천히 들고 머리만 이쪽을 본다(look). 몸은 움직이지 않으니 이때가 거리를 벌릴 틈이다
+  //   새 공격 '목 내리치기': 목을 치켜들며 숨을 들이쉬어 알리고(wind) → 정한 방향으로만 내리친다(slam). 맞으면 넘어질 뿐 붙잡히지는 않는다 → 늘어진 목을 다시 끌어모으느라 멎는다(gather). 옆으로 비키면 맞지 않는다
+  get rope() { const D = this.actor?.drag; return D && !D.staged && D.p ? D : null; }
+  rest8() { const D = this.rope; if (D) { D.goal = null; D.pull = 0; D.free = 0; D.look = 1; } }
+  // 머리를 들어 올릴 자리. a = 방향, r = 몸에서의 거리, y = 높이, k = 힘
+  raise(a, r, y, k) { const D = this.rope, b = this.body; if (!D) return; const q = this.within({ x: b.x + sin(a) * r, y: b.y + y, z: b.z + cos(a) * r }, r); D.goal = q; D.pull = k; }
+  fury2(st, t) {
+    const R = this.rg = { st, t, len: t, n: 0, side: Math.random() < .5 ? -1 : 1 }, b = this.body, M = this.mem ?? this.g.player.body; this.fixed = st !== 'run'; if (st === 'run') { this.rest8(); R.flick = rnd(.5, 1.4); if (this.rope) this.rope.side = R.side; } if (st === 'look') { this.v *= .3; this.sing('neck_drag', { cut: 6, gain: .9, rate: rnd(.9, 1.05), ref: 9, solid: false, raw: true }); this.g.hint('sheep_look', '몸이 멈추고 목만 들린다. 지금 가려진 곳으로 벗어나자.'); }
+    if (st === 'wind') { this.v = 0; this.sing('rage_sheep', { cut: 5, gain: 1.1, ref: 14, solid: false, raw: true }); this.g.hint('sheep_slam', '목을 치켜들었다. 곧게 내리친다. 옆으로!'); } if (st === 'slam') { R.a = this.aim ?? atan2(M.x - b.x, M.z - b.z); this.sing('neck_drag', { cut: 7, gain: 1, ref: 11, solid: false, raw: true }); } if (st === 'gather') { this.v = 0; this.sing('neck_drag', { cut: pick([0, 1, 2, 3]), gain: .9, rate: .85, ref: 9, raw: true, delay: .5 }); } return R;
+  }
+  fury(dt, d) {
+    const R = this.rg ?? this.fury2('look', this.first8 ?? .7), M = this.mem, b = this.body, a = atan2(M.x - b.x, M.z - b.z), L = hypot(M.x - b.x, M.z - b.z), D = this.rope; R.t -= dt; R.n += dt; this.act = 'chase'; this.slamIn = (this.slamIn ?? rnd(...DRAG.slam)) - dt; this.lookAt = (this.lookAt ?? rnd(...DRAG.look)) - dt;
+    if (R.st === 'wind') { if (R.t > .32) { this.face(a, dt); this.aim = a; } const u = 1 - max(0, R.t) / R.len; this.raise((this.aim ?? a) + R.side * .25, 1.1, 1.2 + 2.1 * u, .5 + .5 * u); if (D) D.look = 1; if (R.t <= 0) this.fury2('slam', .34); return 0; }
+    if (R.st === 'slam') { this.slam(dt, R, D); if (R.t <= 0) this.fury2('gather', DRAG.gather); return 0; }
+    if (R.st === 'gather') { this.act = 'watch'; if (D) { D.pull = max(0, D.pull - dt * 3); if (!D.pull) D.goal = null; } if (R.t <= 0) { this.fixed = false; this.fury2('run', rnd(...DRAG.run)); } return 0; }
+    if (R.st === 'look') { this.act = 'watch'; const u = min(1, R.n / max(.5, R.len * .7)), w = R.side * .5 * sin(R.n * 1.3); this.raise(this.yaw + clamp(wrap(a - this.yaw), -1.6, 1.6) + w, 1.5, .5 + 1.7 * u * u, .25 + .6 * u); if (R.t <= 0) { this.sing('neck_drag', { cut: pick([4, 5]), gain: .95, rate: rnd(.92, 1.08), ref: 9, solid: false, raw: true }); this.fury2('run', rnd(...DRAG.run)); } return 0; }
+    // 끌며 달리는 동안: 머리가 가끔 저 혼자 튀어 오르거나 옆으로 채인다
+    if (D) { if ((R.flick -= dt) < 0) { if (R.up) { R.up = 0; R.flick = rnd(.5, 1.7); D.goal = null; D.pull = 0; if (d < 26) this.sing('neck_drag', { cut: pick([4, 5]), gain: .5, rate: rnd(1.05, 1.25), ref: 6, raw: true }); } else { R.up = 1; R.flick = rnd(.25, .6); const w = rnd(-1.5, 1.5); this.raise(this.yaw + w, rnd(1.2, 2.4), rnd(.4, 1.5), 1); if (d < 30) this.sing('neck_crack', { cut: floor(rnd(0, 5)), gain: .55, rate: rnd(.9, 1.15), ref: 7, raw: true }); if (Math.random() < .4) D.side = -D.side; } } if (R.up) D.pull = min(1, D.pull + dt * 5); }
+    if (this.slamIn < 0 && this.sees && d > 2.2 && d < 5 && this.straight && this.tight < .7 && abs(wrap(a - this.yaw)) < .6) { this.slamIn = rnd(...DRAG.slam); this.fury2('wind', DRAG.wind); return 0; } if (this.lookAt < 0 && d > 4.5 || !this.sees && this.lost > .4 && !R.asked && L < 5) { R.asked = 1; this.lookAt = rnd(...DRAG.look); this.fury2('look', rnd(...DRAG.hold)); return 0; } if (R.t <= 0) R.t = rnd(...DRAG.run);
+    const v = this.tight > .5 ? DRAG.speed * .85 : DRAG.speed * (1 + .07 * sin(this.t * 2.3)); return v * (1 - .45 * (D?.snag ?? 0));
+  }
+  // 머리가 실제로 지나가는 자리에 있을 때만 맞는다
+  slam(dt, R, D) {
+    const g = this.g, b = this.body, u = 1 - max(0, R.t) / R.len, r = 1.2 + 2.9 * u, y = max(.25, 3.3 * cos(min(1, u * 1.08) * PI / 2)), p = g.player.body; if (!D) return; const q = this.within({ x: b.x + sin(R.a) * r, y: b.y + y, z: b.z + cos(R.a) * r }, r); D.goal = q; D.pull = 1; D.p[7].lerp(q, .55); D.p[6].lerp({ x: b.x + (q.x - b.x) * .8, y: q.y + .25, z: b.z + (q.z - b.z) * .8 }, .4); const h = D.p[7];
+    if (!R.hit && !g.hidden && abs(p.y - b.y) < 1.3) for (const n of [D.p[7], D.p[6], D.p[5]]) if (hypot(p.x - n.x, p.z - n.z) < .62 && n.y - p.y < 1.8 && n.y > p.y - .3) { R.hit = 1; const s = (p.x - b.x) * cos(R.a) - (p.z - b.z) * sin(R.a) < 0 ? -1 : 1; g.rides?.by.train?.bump(cos(R.a) * s + sin(R.a) * .4, -sin(R.a) * s + cos(R.a) * .4, 6, '내리친 목에 밀려 넘어졌다. 목을 끌어모으는 사이에 달아나자.'); g.slow = min(g.slow ?? 0, 1); break; }
+    if (u > .82 && !R.down) { R.down = 1; this.sing('neck_drag', { cut: 8, gain: 1.1, ref: 14, solid: false, raw: true }); g.rides?.dust(h.x, b.y, h.z, .6); g.quake = max(g.quake ?? 0, .7 * max(0, 1 - this.d / 18)); }
+  }
+  open() { const s = this.rage && this.rg?.st; return s === 'wind' || s === 'slam' || s === 'gather' || s === 'look' ? false : super.open(); }
+  haul(q, sp, dt, back) {
+    if (this.mode === 'chase') return super.travel(q, sp, dt, back); const D = this.rope, S = this.sw8 ??= { t: 0, in: rnd(2, 4) }; if (D && (this.mode === 'search' || this.mode === 'probe' || this.mode === 'patrol' || this.mode === 'tail')) { // 살피는 동안: 멈춰 서서 목을 들고 크게 훑는다. 다른 몬스터보다 넓게 본다
+      if (S.on) { S.t += dt; const u = min(1, S.t / 1.1), out = S.t > S.len ? max(0, 1 - (S.t - S.len) / .5) : 1, w = this.yaw + S.side * 2 * sin(S.t * 1.25); this.raise(w, DRAG.sweep * (.5 + .5 * u), .45 + S.high * u, min(1, u * 1.4) * out); this.gaze = { x: this.body.x + sin(w) * 9, y: this.body.y + 1, z: this.body.z + cos(w) * 9 }; if (S.t > S.len + .5) { S.on = 0; S.in = rnd(...DRAG.sweepIn); this.rest8(); if (this.d < 26) this.sing('neck_drag', { cut: pick([4, 5]), gain: .6, ref: 7, raw: true }); } this.coast(dt); this.moved = true; return hypot(q.x - this.body.x, q.z - this.body.z) < .75; }
+      if ((S.in -= dt) < 0) { S.on = 1; S.t = 0; S.len = rnd(2, 3.4); S.side = pick([-1, 1]); S.high = pick([.3, 1.3, 1.9]); if (this.d < 32) this.sing('neck_drag', { cut: 6, gain: .6, rate: rnd(.95, 1.1), ref: 7, raw: true }); } }
+    return super.travel(q, sp * (1 - .4 * (D?.snag ?? 0)), dt, back);
+  }
+  // 숨을 곳 앞: 문틈과 가구 아래로 목을 밀어 넣는다. 안에서 숨을 죽이고 있으면 얼굴 앞까지 왔다가 빠져나간다. 고개를 크게 돌리거나 나오려 하면 들킨다
+  rummage(k) { if (!this.rage || !this.rope) return super.rummage(k); const g = this.g, h = g.hidden; this.reach8 = { k, t: 0, len: rnd(...DRAG.reach), yaw: h?.kit === k ? g.player.yaw : 0, stir: 0, inn: h?.kit === k }; this.halt(); this.sing('neck_drag', { cut: 9, gain: .9, rate: rnd(.92, 1.05), ref: 6, solid: false, raw: true }); if (h?.kit === k) g.say('틈으로 무언가 밀려 들어온다. 움직이지 말자.', 3.5); }
+  probing(dt, d) {
+    const E = this.reach8, g = this.g, D = this.rope, k = E.k, h = g.hidden, inn = h?.kit === k; E.t += dt; this.act = 'watch'; this.v = this.spin = 0; this.moved = true; { const s = k.at(.35, 0, k.front + 1.9), x = s.x - this.body.x, z = s.z - this.body.z, L = hypot(x, z), m = min(L, dt * 2); if (L > .1 && E.t < 2.2) g.world.move(this.body, x / L * m, z / L * m, dt); } // 몸은 물러서고 목만 남긴다
+    const face = k.at(0, 0, 0); this.face(atan2(face.x - this.body.x, face.z - this.body.z), dt); if (!D) { this.reach8 = null; return; } const u = clamp(E.t / 1.3), v = clamp((E.t - 1.3) / 1.1), out = clamp((E.t - E.len) / .9), w = sin(E.t * 1.6) * .16, q = k.at(w * (1 - out), .24 + (inn ? .98 : .35) * v * v * (3 - 2 * v) * (1 - out), k.front * (1 - .3 * u) + (inn ? .3 : 0) + .5 * out); D.free = 1; D.goal = q; D.pull = min(1, E.t * 1.4) * (1 - out * .8); D.look = 1; this.gaze = inn ? null : { ...k.at(0, 1, -.3) };
+    if (inn) { E.stir += abs(wrap(g.player.yaw - E.yaw)); E.yaw = g.player.yaw; if (E.t > 1.2 && E.t < E.len && E.stir > DRAG.stir) { this.sing('rage_sheep', { cut: 2, gain: 1.2, ref: 9, solid: false, raw: true }); this.reach8 = null; this.rest8(); h.saw = true; this.mem = { ...this.body, vx: 0, vz: 0 }; return this.enter('chase', { lost: 0, blocked: 0 }); } } else if (E.inn) { this.reach8 = null; this.rest8(); return this.spotted(true); }
+    if (E.t > E.len + .9) { this.reach8 = null; this.rest8(); if (this.point) this.point.stay = 0; }
+  }
+  // 끌리는 소리: 목이 실제로 움직인 만큼 난다. 멀면 바닥을 타고 오는 낮은 울림만, 가까우면 천이 쓸리는 소리까지 들린다
+  update(dt) { super.update(dt); this.scrape(dt); }
+  vanish() { this.slide8?.set(0, .4); super.vanish(); }
+  scrape(dt) {
+    const D = this.live && this.rage && this.mode !== 'grab' ? this.rope : null; if (!D || this.g.frozen) { if (this.slide8?.on8) { this.slide8.on8 = 0; this.slide8.set(0, .3); } return; } const h = D.p[7], v = min(1, D.speed / 5), low = h.y - this.body.y < .6 ? 1 : .25, d = this.d, near = clamp(1 - (d - 3) / 22), S = this.slide8 ??= this.g.loop('neck_slide', { bus: 'foe', gain: 0, ref: 7, roll: 1.1, send: .5, tone: 900, vary: .06 }); S.on8 = 1; S.at(h.x, h.y, h.z); S.set(v > .04 ? (.25 + .75 * v) * low * .9 : 0, .12); S.speed(.72 + .4 * v, .2); S.spotOptions.tone = 500 + 7500 * near * near; if (S.v) S.v.tone = S.spotOptions.tone;
+    this.stroke = (this.stroke ?? 0) - dt * D.speed; if (this.stroke < 0 && low === 1 && d < 48) { this.stroke = rnd(1.7, 2.7); this.sing('neck_drag', { cut: pick([0, 1, 2, 3]), gain: .75 + .25 * near, rate: rnd(.88, 1.1), ref: 8, tone: 700 + 8000 * near, raw: true }); } if (D.snag > .5 && !this.caught8) { this.caught8 = 1; this.sing('neck_drag', { cut: 9, gain: .8, rate: 1.2, ref: 8, raw: true }); this.sing('neck_crack', { cut: 5, gain: .6, ref: 7, raw: true }); } else if (D.snag < .1) this.caught8 = 0;
+  }
 }
 
 export class Doll extends Hunter {

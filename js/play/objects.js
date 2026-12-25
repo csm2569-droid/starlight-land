@@ -5,6 +5,7 @@ import { WALTZ_ITEM } from './waltzkit.js';
 import { CRUSH_ITEM } from './crushkit.js';
 import { RAIL_ITEM } from './railkit.js';
 import { PINCER_ITEM } from './pincerkit.js';
+import { CLOCK_ITEM } from './clockkit.js';
 import * as THREE from 'three';
 import * as D from '../data/park.js';
 import { OBJECTS, ITEMS, DOCS } from '../data/story.js';
@@ -54,7 +55,7 @@ Object.assign(ITEM, {
   card_low: L => L.box(0, .002, 0, .1, .004, .064, 0xdcd8cc, PAINT).box(0, .0062, -.02, .1, .0006, .012, 0x1c1c20, PAINT).box(-.03, .0062, .012, .026, .0006, .03, 0x6a6e74, PAINT).box(.02, .0062, .012, .05, .0006, .006, 0x8a2c24, PAINT),
   emblem: L => { const P = i => { const a = -.31 + i * .314, r = i % 2 ? .1 : .045; return [Math.sin(a) * r, .012, Math.cos(a) * r]; }; for (let i = 0; i < 2; i++) L.limb(P(i), P(i + 1), .012, .012, 0xd8b050, PAINT); L.limb([0, .012, -.02], P(0), .012, .012, 0xd8b050, PAINT).limb([0, .012, -.02], P(2), .012, .012, 0xd8b050, PAINT).loft([[0, .012, -.02], [0, .012, .05], [0, .012, .1]], [.01, .034, .004], 0xa8c8f0, { mat: 'glass', seg: 8 }).ball(0, .016, .04, .01, 0xfff0c0, { glow: true, seg: 8 }); },
 });
-Object.assign(ITEM, DECOY_ITEM, WALTZ_ITEM, CRUSH_ITEM, RAIL_ITEM, PINCER_ITEM);
+Object.assign(ITEM, DECOY_ITEM, WALTZ_ITEM, CRUSH_ITEM, RAIL_ITEM, PINCER_ITEM, CLOCK_ITEM);
 export const modelOf = id => ITEM[id] ?? ITEM[ITEMS[id].kind] ?? ITEM.thing;
 
 export class Kit {

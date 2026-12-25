@@ -28,7 +28,7 @@ export class Echo {
   }
 
   // ── 후반의 중앙 광장 ──
-  get due() { const g = this.g; return g.has('key_star') && g.has('key_castle') && !g.flag('plaza') && !g.flag('below') && g.rail?.open !== false && g.pincer?.open !== false; }
+  get due() { const g = this.g; return g.has('key_star') && g.has('key_castle') && !g.flag('plaza') && !g.flag('below') && g.rail?.open !== false && g.pincer?.open !== false && g.clock?.open !== false; }
   plaza(dt) {
     const g = this.g, G = g.greeter, p = g.player.body, d = hypot(p.x - HERO.x, p.z - HERO.z), S = this.scene; if (!S) {
       if (!this.due || d > 90) return; if (!G.ready) G.load(); if (d > PLAZA.r || g.foe.live || g.hidden || g.peeking || g.scares.busy || this.eyes || !G.ready || !G.free || g.sound.space.building(g.eye)) return; this.scene = { t: 0, step: 0, n: 0, look: 0, off: 0 }; g.stopTape(); g.after(4, () => { if (this.scene) g.plaza?.blackout(1); }); g.events.ghosts.length || (g.events.soon = undefined); return;

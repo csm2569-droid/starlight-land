@@ -1,6 +1,7 @@
 // 보스 사건의 공통 뼈대: 순서대로만 넘어가는 상태, 저장, 맵 둘러보기의 단계 단추와 자동 조작. 뭉치의 두 사건(meet.js, crush.js)이 쓴다
 //   앞으로는 바로 다음 상태로만 넘어가고(to), 되돌아가기는 BACK에 적어 둔 길만 된다(back). began[상태]는 그 상태에 처음 들어선 순간, during[상태]는 머무는 동안 매 프레임 불린다
 //   저장은 g.state[key]: i 상태, got 거쳐 간 상태(상태마다의 완료 여부), bout 추격에서 붙잡힌 횟수
+import { comfort } from './comfort.js';
 import { clear } from './sight.js';
 
 const { sin, cos, atan2, hypot, abs, min, max, round } = Math, $ = id => document.getElementById(id);
@@ -34,6 +35,9 @@ export class Affair {
   sight(m, r = 70, y = 1.5) { const g = this.g, b = m.body, p = g.player.body; return !g.hidden && m.d < r && clear(g.world, { x: b.x, y: b.y + y, z: b.z }, { x: p.x, y: p.y + 1.45, z: p.z }, { skip: c => c.id === 'play' || c.type === 'cyl' && c.r < .22 }); }
   // 손전등을 정면으로 비추고 있는지
   lit(m, r = 26) { const g = this.g, e = g.eye, l = g.lookDir, b = m.body; return g.torchOn && l && m.d < r && ((b.x - e.x) * l.x + (b.y + 1.2 - e.y) * l.y + (b.z - e.z) * l.z) / max(1, hypot(b.x - e.x, b.y + 1.2 - e.y, b.z - e.z)) > .93; }
+
+  // 시선을 돕는다: 플레이어가 화면을 움직이지 않을 때만, 천천히. 손을 대면 바로 멈춘다. v = 라디안/초
+  nudge(q, v) { const g = this.g, P = g.player; if (this.demo || comfort.steady || g.hidden || g.ui?.mode) return; if (this.py !== undefined && abs(wrap(P.yaw - this.py)) + abs(P.pitch - this.px) > .002) this.mineTill = g.time + 1.4; if ((this.mineTill ?? 0) < g.time) { const e = g.eye, h = 1 / 60, da = wrap(atan2(-(q.x - e.x), -(q.z - e.z)) - P.yaw), dp = atan2(q.y - e.y, hypot(q.x - e.x, q.z - e.z)) - P.pitch; if (abs(da) < 2.4) { P.yaw += clampTo(da * 1.6 * h, -v * h, v * h); P.pitch = clampTo(P.pitch + clampTo(dp * 1.6 * h, -v * h, v * h), -1.1, 1.1); } } this.py = P.yaw; this.px = P.pitch; }
 
   // ══ 맵 둘러보기 ══ 같은 상태 기계를 그대로 쓰고 플레이어의 손만 대신한다. 저장하지 않는다
   bar() {
