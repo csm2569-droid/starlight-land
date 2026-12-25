@@ -54,6 +54,8 @@
 | `js/audio/places.js` | 놀이기구, 간판, 건물마다 다른 소리 |
 | `js/audio/director.js` | 정적과 긴장 연출 (`PHASES`, `PEAK_GAP`, `OMEN`, `events`) |
 | `sounds/`, `tools/sounds.py` | 음원과 원본을 다듬는 스크립트. 출처는 `sounds/CREDITS.txt` |
+| `js/world/warm.js` | 멈춤 방지. 시작할 때 셰이더와 울림을 만들고, 플레이 중에는 다가올 장소의 그림과 모양을 조금씩 미리 올린다. 플레이 중에 조명을 켜고 끄거나 `castShadow`를 바꾸면 셰이더를 전부 다시 만드느라 멈추므로 밝기(`intensity`)로 조절한다 |
+| `js/monsters/unpack.js` | 몬스터 파일을 따로 도는 워커에서 읽는다. 안 되는 기기에서는 원래 방식으로 읽는다 |
 | `js/world/veil.js` | 정상과 폐허. 한 점에서 번지는 원의 안쪽이 정상으로 그려진다. 재질, 조명, 간판, 소품, 비, 소리가 이 값 하나를 본다 |
 | `js/audio/gala.js` | 정상일 때의 구역별 음악과 사람들 소리 |
 | `js/play/opening.js` | 처음의 정상적인 공원, 안내 방송, 회전목마를 타는 동안 썩어 가는 장면 (`LINES`, `RIDE`) |

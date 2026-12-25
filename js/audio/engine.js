@@ -45,7 +45,7 @@ export class Engine {
     this.lid = c.createWaveShaper(); this.lid.connect(c.destination); this.limitTo(this.top ?? 1);
     this.limiter.connect(this.out).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.bus = {}; this.busTone = {};
     for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'thunder' || k === 'alarm' ? this.limiter : k === 'scare' ? this.blast() : this.world); }
-    for (const k in GROUPS) this.groupTo(k, this.group?.[k] ?? 1); for (const k in this.own ?? {}) this.busTo(k, this.own[k]); this.scareTo(this.scare ?? 1); this.send = g(1); this.outdoor = this.makeVerb('outdoor'); this.indoor = [this.makeVerb('room'), this.makeVerb('hall')]; this.live = 0; this.indoor[0].kind = 'room';
+    for (const k in GROUPS) this.groupTo(k, this.group?.[k] ?? 1); for (const k in this.own ?? {}) this.busTo(k, this.own[k]); this.scareTo(this.scare ?? 1); this.send = g(1); this.verbs = new Map(); this.outdoor = this.verb('outdoor'); this.send.connect(this.outdoor.input); this.live = null; this.kinds = Object.keys(ROOMS); this.kinds.forEach((k, i) => setTimeout(() => this.verb(k), 400 + i * 250));
     this.volumeTo(this.volume, 2.5); this.resume();
     (async () => { for (const n of [...this.bytes.keys()]) await this.decode(n).catch(e => { this.failed.push(n); console.warn(n, e); }); })();
   }
@@ -69,7 +69,7 @@ export class Engine {
   flat(name, { cut = 0, gain = 1, rate = 1, bus = 'scare', delay = 0 } = {}) { const b = this.buffers.get(name), c = this.index[name]?.cuts?.[cut]; if (!this.ready || !b || !c) return null; const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), at = this.t + .01 + delay; src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g).connect(this.bus[bus]); src.start(at, c[0], c[1]); src.onended = () => g.disconnect(); return { src, g, at }; }
   mute(m) { this.muted = m; this.volumeTo(this.volume, .4); }
 
-  makeVerb(kind) { const c = this.ctx, v = { kind, input: c.createGain(), node: c.createConvolver(), wet: c.createGain() }; v.input.gain.value = kind === 'outdoor' ? 1 : 0; v.wet.gain.value = ROOMS[kind].wet; v.node.buffer = this.impulse(kind); this.send.connect(v.input).connect(v.node).connect(v.wet).connect(this.world); return v; }
+  makeVerb(kind) { const c = this.ctx, v = { kind, input: c.createGain(), node: c.createConvolver(), wet: c.createGain() }; v.input.gain.value = kind === 'outdoor' ? 1 : 0; v.wet.gain.value = ROOMS[kind].wet; v.node.buffer = this.impulse(kind); v.input.connect(v.node).connect(v.wet).connect(this.world); return v; }
   // 공간의 울림(임펄스 응답). 벽에서 돌아오는 첫 반사 몇 개 + 갈수록 어두워지는 잔향
   impulse(kind) {
     const sr = this.ctx?.sampleRate ?? this.rate, id = kind + sr, old = this.irs.get(id); if (old) return old;
@@ -81,11 +81,12 @@ export class Engine {
     }
     this.irs.set(id, b); return b;
   }
+  // 울림 장치는 공간마다 하나씩 미리 만들어 둔다. 들어갈 때 만들면 화면이 멈춘다. 쓰지 않는 것은 소리를 끊어 두어 계산하지 않는다
+  verb(kind) { if (!this.ctx) return null; let v = this.verbs.get(kind); if (!v) this.verbs.set(kind, v = this.makeVerb(kind)); return v; }
   // 지금 있는 공간의 울림으로 부드럽게 바꾼다. enclosed 0 = 완전한 바깥, 1 = 완전한 실내
   room(kind, enclosed) {
-    if (!this.ctx) return; const now = this.indoor[this.live];
-    if (kind !== 'outdoor' && now.kind !== kind) { this.live ^= 1; const v = this.indoor[this.live]; v.node.buffer = this.impulse(v.kind = kind); v.wet.gain.value = ROOMS[kind].wet; }
-    this.enclosed = enclosed; this.indoor.forEach((v, i) => this.to(v.input.gain, i === this.live ? enclosed : 0, 1)); this.to(this.outdoor.input.gain, 1 - enclosed * .85, 1);
+    if (!this.ctx) return; if (kind !== 'outdoor' && this.live?.kind !== kind) { const old = this.live, v = this.live = this.verb(kind); if (!v.on) { v.on = 1; this.send.connect(v.input); } if (old) { this.to(old.input.gain, 0, 1); setTimeout(() => { if (this.live !== old && old.on) { old.on = 0; this.send.disconnect(old.input); } }, 4000); } }
+    this.enclosed = enclosed; if (this.live) this.to(this.live.input.gain, enclosed, 1); this.to(this.outdoor.input.gain, 1 - enclosed * .85, 1);
   }
 
   // 천둥처럼 큰 소리 앞뒤로 나머지 소리를 눌렀다가 서서히 되돌린다

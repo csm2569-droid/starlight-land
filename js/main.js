@@ -2,6 +2,7 @@ import { inPlazaSite } from './world/plaza.js';
 import { inCarouselSite } from './world/carousel.js';
 import { roomAt, inCastleSite } from './world/castle.js';
 import * as THREE from 'three';
+import { Warm } from './world/warm.js';
 import * as D from './data/park.js';
 import { buildPark } from './world/build.js';
 import { ParkRenderer } from './world/render.js';
@@ -75,7 +76,7 @@ async function boot(saved = {}) {
 
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches, sound = new SoundScape(park, world, locks, veil, { phone, still }); sound.load(); comfortPanel(sound.engine, c => { view.steady = air.steady = c.steady; }); const glass = new Lens(renderer);
 
-  let torch = saved.torch ?? true, bright = !!saved.bright, mood = '', playing = false, game = null, panel = false, mapOpen = false, place = '', t0 = 0, miniIn = 0;
+  let torch = saved.torch ?? true, bright = !!saved.bright, mood = '', playing = false, game = null, panel = false, mapOpen = false, place = '', getting = false, t0 = 0, miniIn = 0;
   let lit = false; const setMood = n => { if (n === mood) return; mood = n; lit = true; const m = MOODS[n]; sky.userData.paint(m.low, m.high, m.night); scene.fog.color.set(m.low); scene.fog.density = m.fog; hemi.intensity = m.hemi; moon.intensity = m.moon; scene.environmentIntensity = m.env; };
 
   const map = new ParkMap($('map'), locks, f => { player.teleport(f.warp); showMap(false); });
@@ -100,13 +101,17 @@ async function boot(saved = {}) {
   veil.set(!saved.story && !record.read()); view.spin = veil.on ? .035 : 0;
   // 둘러보기에서 정상과 폐허를 바꾼다. 내가 선 자리에서부터 번진다
   const turn = () => { if (!playing || game.story || veil.job || player.body.y < -4) return; const on = veil.on; veil.to(on ? -40 : 900, still ? 1.5 : 9, { at: player.body, soft: 12, curve: on ? t => 1 - (1 - t) ** 2.2 : t => t ** 2.2 }); view.spin = on ? 0 : .035; $('turn').setAttribute('aria-pressed', !on); };
-  const start = (story, state) => {
-    if (playing) return; if (story) { locks.reset(); for (const [id, v] of Object.entries(state?.locks ?? {})) if (id in D.LOCKS) locks.set(id, v); mend(state); player.teleport(state?.pos ?? D.START); bright = false; }
-    game = new Game({ scene, camera, renderer, world, view, air, player, input, sound, locks, stage, map, park, phone, daylight, pause, restart, veil }, { story, state }); map.game = story ? game : null; window.starlight.game = game;
-    $('turn').hidden = story; playing = true; $('title').hidden = true; $('hud').hidden = false; input.setEnabled(true); canvas.focus(); sound.start(); game.begin();
+  const start = (story, state) => { if (playing) return; ready(story, state); play(); };
+  const ready = (story, state) => { if (story) { locks.reset(); for (const [id, v] of Object.entries(state?.locks ?? {})) if (id in D.LOCKS) locks.set(id, v); mend(state); player.teleport(state?.pos ?? D.START); bright = false; }
+    game = new Game({ scene, camera, renderer, world, view, air, player, input, sound, locks, stage, map, park, phone, daylight, pause, restart, veil }, { story, state }); map.game = story ? game : null; game.warm = warm; window.starlight.game = game;
+  };
+  const play = () => {
+    const story = game.story; $('turn').hidden = story; playing = true; $('title').hidden = true; $('hud').hidden = false; input.setEnabled(true); canvas.focus(); sound.start(); game.begin();
   };
 
-  const enter = (story, fresh) => { if (phone && !stage.full) stage.enterFull(); if (matchMedia('(pointer:fine)').matches) input.lockPointer(); for (const b of ['start', 'fresh', 'free']) $(b).disabled = true; $(story ? 'start' : 'free').textContent = '준비하는 중'; setTimeout(() => { if (fresh) record.clear(); start(story, fresh ? null : record.read()); }, 40); };
+  const enter = (story, fresh) => { if (phone && !stage.full) stage.enterFull(); if (matchMedia('(pointer:fine)').matches) input.lockPointer(); for (const b of ['start', 'fresh', 'free']) $(b).disabled = true; $(story ? 'start' : 'free').textContent = '준비하는 중'; sound.engine.start(); setTimeout(() => { if (fresh) record.clear(); prepare(story, fresh ? null : record.read(), $(story ? 'start' : 'free')).catch(fell); }, 40); };
+  // 시작하기 전에 둘레의 물건과 셰이더를 준비한다. 준비하는 동안 3D 화면은 가려 둔다
+  const prepare = async (story, state, btn) => { ready(story, state); getting = true; canvas.style.opacity = 0; if (story) player.applyTo(camera); try { await warm.ready({ foe: game.stalker, sound: sound.engine, draw: () => renderer.render(scene, camera), say: k => { if (btn) btn.textContent = `준비하는 중 ${Math.round(k * 100)}%`; } }); } catch (e) { console.warn('미리 준비하지 못했습니다', e); } getting = false; canvas.style.opacity = ''; t0 = performance.now(); play(); };
   $('start').onclick = () => enter(true); $('fresh').onclick = () => { if ($('fresh').dataset.sure) return enter(true, true); $('fresh').dataset.sure = 1; $('fresh').textContent = '저장된 진행을 지우고 새로 시작'; }; $('free').onclick = () => enter(false);
   $('mapBtn').onclick = () => showMap(true); $('close').onclick = () => showMap(false); $('light').onclick = toggleBright; $('torch').onclick = toggleTorch; $('full').onclick = () => stage.toggleFull(); $('full').hidden = !stage.canFull; $('turn').onclick = turn;
   $('ground').onclick = () => layer(false); $('under').onclick = () => layer(true);
@@ -122,7 +127,7 @@ async function boot(saved = {}) {
 
   let quality = phone ? 1.4 : 1.75, slow = 0, frames = 0;
   const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality)); renderer.setSize(stage.w, stage.h, false); camera.aspect = stage.w / stage.h; camera.fov = camera.userData.fov = lens(camera.aspect); camera.updateProjectionMatrix(); if (mapOpen) map.draw(); };
-  stage.onChange(resize);
+  stage.onChange(resize); const warm = new Warm(renderer, scene, camera, view);
 
   function hud() {
     const p = player.body, under = p.y < -4;
@@ -142,23 +147,24 @@ async function boot(saved = {}) {
     veil.update(dt, camera.position); view.update(dt, camera.position, bright); air.update(dt, { torch: lamp && playing, bright, still, power: game?.torchDim ?? 1 }); sky.position.copy(camera.position);
     setMood(playing && player.body.y < -4 && !bright ? 'under' : bright ? 'bright' : 'night');
     if (playing) sound.update(dt, player.body, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: player.yaw, pitch: player.pitch }, { hold: held, speed: Math.hypot(player.vx, player.vz) });
-    lightning(playing ? sound.flash : 0, (game?.scares.dusk ?? 1) * (game?.shade ?? 1)); skyMix(game?.scares.dusk ?? 1); if (held) return; renderer.render(scene, camera); const warp = game?.scares.lens; if (warp) glass.draw(warp, now / 1000);
+    lightning(playing ? sound.flash : 0, (game?.scares.dusk ?? 1) * (game?.shade ?? 1)); skyMix(game?.scares.dusk ?? 1); if (held) return; renderer.render(scene, camera); if (playing) warm.update(dt); const warp = game?.scares.lens; if (warp) glass.draw(warp, now / 1000);
   }
   // 프레임이 느리면 해상도, 그리는 거리, 그림자를 단계적으로 낮춘다
-  const steps = [() => { quality = 1.35; }, () => { view.reach = .75; quality = 1.15; }, () => { air.torch.castShadow = false; Actor.fur = false; }, () => { view.reach = .55; quality = .95; }, () => { quality = .75; }];
+  const steps = [() => { quality = 1.35; }, () => { view.reach = .75; quality = 1.15; }, () => { air.torch.shadow.intensity = 0; air.torch.shadow.autoUpdate = false; Actor.fur = false; }, () => { view.reach = .55; quality = .95; }, () => { quality = .75; }];
   const adapt = ms => { if (ms > 400) return; slow += ms; if (++frames < 80) return; if (slow / frames > 25 && steps.length) { steps.shift()(); resize(); } slow = frames = 0; };
-  const tick = now => { if (playing && !mapOpen && !panel && !game.gallery?.studio.on) !game.scares.scene && adapt(now - t0); frame(Math.min(.05, (now - t0) / 1000), now); t0 = now; };
+  const tick = now => { if (getting) return; if (playing && !mapOpen && !panel && !game.gallery?.studio.on) !game.scares.scene && adapt(now - t0); const dt = Math.min(.05, (now - t0) / 1000); t0 = now; try { frame(dt, now); } catch (e) { if (!oops.has(e.message)) { oops.add(e.message); console.error(e); } } }; const oops = new Set();   // 한 번의 오류로 화면이 영영 멈추지 않게 한다
   renderer.setAnimationLoop(tick);
 
   const old = record.read(); $('start').disabled = false; $('start').textContent = old ? '이어하기' : '이야기 시작'; $('fresh').hidden = !old; $('free').hidden = false;
   window.claude?.hot?.snapshot?.(() => ({ playing: playing && !game?.over, story: !!game?.story, state: game?.story ? structuredClone(game.snapshot()) : null, bright, torch, locks: { ...locks.state }, pos: { x: player.body.x, y: player.body.y, z: player.body.z, yaw: player.yaw } }));
   // 콘솔이나 이후 시스템에서 쓸 수 있는 진입점
-  window.starlight = { THREE, scene, camera, renderer, park, world, locks, player, input, view, air, veil, sound, frame, stage, data: D, start };
+  window.starlight = { THREE, scene, camera, renderer, park, world, locks, player, input, view, air, veil, sound, frame, stage, data: D, start, prepare, warm };
   let again = false; try { again = !!sessionStorage.getItem('starlight-new'); sessionStorage.removeItem('starlight-new'); } catch {}
-  if (saved.playing && !again) start(!!saved.story, saved.state); addEventListener('pagehide', () => game?.save()); document.addEventListener('visibilitychange', () => document.hidden && playing && game.save());
+  if (saved.playing && !again) prepare(!!saved.story, saved.state, $('start')); addEventListener('pagehide', () => game?.save()); document.addEventListener('visibilitychange', () => document.hidden && playing && game.save());
 }
 
 // 사이트에서 입장할 때까지 기다린다. 하던 게임이 있으면(새 버전으로 바뀐 경우) 바로 이어 간다
 const go = async s => { if (s?.playing) self.enterSite?.(); await self.entered; return open(s); };
-const open = s => boot(s ?? {}).catch(e => { console.error(e); const gl = /webgl|context/i.test(e?.message ?? ''); bootFail(gl ? '3D 화면을 열 수 없습니다' : '게임을 여는 중 문제가 생겼습니다', gl ? '이 브라우저에서 3D(WebGL)가 꺼져 있거나 지원되지 않습니다. 크롬이나 사파리 최신 버전에서 열어 주세요. PC라면 브라우저 설정의 하드웨어 가속을 켜 주세요.' : '다른 앱과 탭을 닫고 다시 시도해 주세요.'); });
+const fell = e => { console.error(e); const gl = /webgl|context/i.test(e?.message ?? ''); bootFail(gl ? '3D 화면을 열 수 없습니다' : '게임을 여는 중 문제가 생겼습니다', gl ? '이 브라우저에서 3D(WebGL)가 꺼져 있거나 지원되지 않습니다. 크롬이나 사파리 최신 버전에서 열어 주세요. PC라면 브라우저 설정의 하드웨어 가속을 켜 주세요.' : '다른 앱과 탭을 닫고 다시 시도해 주세요.'); };
+const open = s => boot(s ?? {}).catch(fell);
 window.claude?.hot?.ready ? window.claude.hot.ready(go) : go(window.claude?.hot?.data);

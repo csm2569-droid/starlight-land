@@ -6,7 +6,7 @@ import { Loop, rnd, clamp, mix, smooth } from './engine.js';
 const TUNES = [['gala_plaza', 0, 7, 120, 15, .95, 1], ['gala_plaza', 0, 8, 236, 11, .5, 1], ['gala_ride', 0, 8, 0, 14, 1, 1], ['gala_wheel', -166, 9, 5, 15, .9, 1], ['gala_arcade', 160, 5, 130, 9, .8, 1], ['gala_wheel', 0, 14, -160, 18, .75, .84], ['gala_ride', 178, 10, 20, 15, .75, 1.12]];
 export class Gala {
   constructor(engine, veil) {
-    this.e = engine; this.v = veil; this.time = 0; this.music = 1; this.tunes = TUNES.map(([name, x, y, z, ref, gain, speed]) => ({ x, z, gain, speed, f: 0, l: new Loop(engine, name, { bus: 'gala', ref, roll: 1.25, send: .35, solid: false, vary: 0, whole: true }).at(x, y, z) }));
+    this.e = engine; this.v = veil; this.time = 0; this.music = 1; this.people = 1; this.tunes = TUNES.map(([name, x, y, z, ref, gain, speed]) => ({ x, z, gain, speed, f: 0, l: new Loop(engine, name, { bus: 'gala', ref, roll: 1.25, send: .35, solid: false, vary: 0, whole: true }).at(x, y, z) }));
     this.crowd = [0, 1, 2].map(() => new Loop(engine, 'gala_crowd', { bus: 'gala', wide: true, solid: false, roll: 0, ref: 1, send: .3, seg: [8, 15], fade: 3 })); this.stepIn = 4;
   }
   // hush = 연출이 음악을 죽이는 정도(0이면 음악 없음)

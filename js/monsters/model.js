@@ -3,16 +3,25 @@
 import * as THREE from 'three';
 import { LAYER } from '../world/materials.js';
 
-const ARRAY = { i8: Int8Array, u8: Uint8Array, f32: Float32Array };
+import { unpack } from './unpack.js';
+
 const get = async (url, how) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r[how](); };
 const picture = async url => createImageBitmap(await get(url, 'blob'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 
+// 모양은 워커에서 푼다. 워커를 쓸 수 없는 곳에서는 여기서 바로 푼다
+let helper = null, turn = 0; const asked = new Map();
+const quit = () => { helper?.terminate?.(); helper = false; for (const q of asked.values()) q.no(new Error('worker')); asked.clear(); };
+async function shape(url) {
+  if (helper === null) try { helper = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); helper.onmessage = ({ data: { id, g, error } }) => { const q = asked.get(id); asked.delete(id); clearTimeout(q?.late); error ? q?.no(new Error(error)) : q?.ok(g); }; helper.onerror = quit; } catch { helper = false; }
+  if (helper) try { return await new Promise((ok, no) => { const id = ++turn; asked.set(id, { ok, no, late: setTimeout(quit, 45000) }); helper.postMessage({ id, url: String(url) }); }); } catch {} return (await unpack(url))[0];
+}
+
 // 모양과 뼈대는 monsters/이름.json, 그림 세 장은 monsters/(s/)이름_color, _bump, _rough.webp
 export async function loadModel(id, small) {
-  const at = f => new URL('../../monsters/' + f, import.meta.url), [g, ...pics] = await Promise.all([get(at(id + '.json'), 'json'), ...['color', 'bump', 'rough'].map(k => picture(at(`${small ? 's/' : ''}${id}_${k}.webp`)))]), geo = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(g.attrs)) { const d = new ARRAY[a.type](a.data.length); for (let i = 0; i < d.length; i++) d[i] = a.data[i] * a.scale; geo.setAttribute(name, new THREE.BufferAttribute(d, a.size, a.norm)); } geo.setIndex(new THREE.BufferAttribute(g.index.length && geo.attributes.position.count > 65535 ? new Uint32Array(g.index) : new Uint16Array(g.index), 1));
+  const at = f => new URL('../../monsters/' + f, import.meta.url), [g, ...pics] = await Promise.all([shape(at(id + '.json')), ...['color', 'bump', 'rough'].map(k => picture(at(`${small ? 's/' : ''}${id}_${k}.webp`)))]), geo = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attrs)) geo.setAttribute(name, new THREE.BufferAttribute(a.data, a.size, a.norm)); geo.setIndex(new THREE.BufferAttribute(g.index, 1));
   const maps = pics.map((im, i) => { const t = new THREE.Texture(im); t.flipY = false; t.anisotropy = 4; if (!i) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; });
-  return { name: g.name, geo, maps, bones: g.bones };
+  return { name: g.name, geo, maps, bones: g.bones, hair: g.hair };
 }
 
 const HEAD_V = `#include <common>
@@ -105,8 +114,8 @@ export function makeBody(model, uniforms, spec, { shells = 9 } = {}) {
   model.bones.forEach((b, i) => { const p = b.parent < 0 ? [0, 0, 0] : model.bones[b.parent].at; bones[i].position.set(...b.at.map((v, k) => v - p[k])); if (b.parent >= 0) bones[b.parent].add(bones[i]); }); root.add(bones[0]); bones[0].updateMatrixWorld(true);
   const sk = new THREE.Skeleton(bones), mesh = new THREE.SkinnedMesh(model.geo, skin.body(model.maps)); mesh.bind(sk, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.customDepthMaterial = skin.shade(); root.add(mesh); let coat = null;
   if (shells && (spec.fur ?? 1) > 0) {
-    const g = new THREE.InstancedBufferGeometry(), F = model.geo.attributes.fur, I = model.geo.index.array, keep = []; for (const [k, a] of Object.entries(model.geo.attributes)) g.setAttribute(k, a); for (let i = 0; i < I.length; i += 3) if (F.getX(I[i]) + F.getX(I[i + 1]) + F.getX(I[i + 2]) > .15) keep.push(I[i], I[i + 1], I[i + 2]);
-    g.setIndex(keep); g.instanceCount = shells; g.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(shells).map((_, i) => (i + 1) / shells), 1)); coat = new THREE.SkinnedMesh(g, skin.coat(model.maps)); coat.bind(sk, new THREE.Matrix4()); coat.receiveShadow = true; coat.frustumCulled = false; root.add(coat);
+    const g = new THREE.InstancedBufferGeometry(), keep = model.hair; for (const [k, a] of Object.entries(model.geo.attributes)) g.setAttribute(k, a);
+    g.setIndex(new THREE.BufferAttribute(keep, 1)); g.instanceCount = shells; g.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(shells).map((_, i) => (i + 1) / shells), 1)); coat = new THREE.SkinnedMesh(g, skin.coat(model.maps)); coat.bind(sk, new THREE.Matrix4()); coat.receiveShadow = true; coat.frustumCulled = false; root.add(coat);
   }
   root.name = model.name; return { root, mesh, coat, skin, bones, list: model.bones };
 }
