@@ -67,6 +67,7 @@
 | `js/play/debuts.js` | 첫 등장 관문. 첫 등장 사건을 마친 몬스터만 일반 공간에 나온다. `monster.js`의 `appear()`가 마지막 문이고, 첫 등장 사건만 `{ debut: true }`로 지난다 |
 | `js/data/haunt.js` | 환경 점프스케어의 간격(`HAUNT`), 사건 17종의 무게와 세기(`SCENES`), 물건 116개의 자리(`PROPS`) |
 | `js/play/haunt.js` | 환경 점프스케어를 언제, 어디서, 무엇으로 할지. `find_이름`이 자리를 찾고 `do_이름`이 움직인다. 조용한 구간과 몰아치는 구간이 번갈아 온다 |
+| `js/play/chapters.js` | 맵 둘러보기의 챕터 고르기(`CHAPTERS` 20개의 시작 자리와 진행 상태), 무적 모드. 시험 플레이(`game.trial`)는 저장하지 않는다 |
 | `js/play/hauntkit.js` | 선반, 액자, 캐비닛, 텔레비전, 스피커, 장난감, 간판의 모형과 움직임. 떨어지는 물건의 물리는 `Faller` |
 | `js/play/motion.js` | 몬스터의 몸무게(`MOVE`: 빨라지고 멈추고 도는 정도)와 겁주는 방식(`HABIT`: 응시, 미행, 포기한 척, 뒤늦게 찾아옴, 문 앞에서 멈춤) |
 | `js/play/presence.js` | 나타나기 전의 징조, 문밖의 기척, 가까이 있을 때 떨리는 등과 손전등, 가라앉는 주변 소리. 간격은 `PRESENCE` |

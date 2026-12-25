@@ -93,6 +93,7 @@ self.fontsReady = new Promise(done => { const l = document.createElement('link')
     <button id="zoo" aria-pressed="false" aria-label="몬스터 관찰" title="몬스터 관찰" hidden><svg viewBox="0 0 24 24"><path d="M8 11C6 7 6 3 8 3s2 5 2 7M16 11c2-4 2-8 0-8s-2 5-2 7"/><circle cx="12" cy="15" r="6"/><path d="M9.500 14v1M14.500 14v1M9 18c2 1.200 4 1.200 6 0"/></svg></button>
     <button id="eerie" aria-label="환경 사건 보기" title="환경 사건 보기" hidden><svg viewBox="0 0 24 24"><path d="M5 21V4h11v17M3 21h18M16 6l4 2v11l-4 2"/><circle class="fill" cx="13" cy="13" r="1"/></svg></button>
     <button id="turn" aria-pressed="false" aria-label="정상과 폐허 바꾸기" title="정상과 폐허 바꾸기 (V)" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path class="fill" d="M12 4a8 8 0 010 16z"/></svg></button>
+    <button id="chapterBtn" aria-pressed="false" aria-label="챕터 고르기와 무적 모드" title="챕터 고르기와 무적 모드" hidden><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg></button>
     <button id="light" aria-pressed="false" aria-label="밝게 보기" title="밝게 보기 (B)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
   </div>
   <button id="mapBtn" aria-label="배치도 열기"><canvas id="mini"></canvas><span>배치도</span></button>
@@ -147,6 +148,8 @@ self.fontsReady = new Promise(done => { const l = document.createElement('link')
 </section>
 
 <section id="endPanel" aria-label="결말" hidden><div><h2 id="endTitle"></h2><p id="endText"></p><p id="endStats"></p><div class="ends"><button id="endRetry">남은 단서 찾기</button><button id="endNew">처음부터 다시</button></div></div></section>
+
+<section id="chapters" aria-label="챕터 고르기" hidden><div><header><h2>맵 둘러보기</h2><button id="chaptersClose">닫기</button></header><div class="tryTop"><button id="goFree">자유롭게 둘러보기</button><button id="godMode" aria-pressed="true">무적 모드 켜짐</button><button id="goGoal" hidden>지금 할 일 앞으로 이동</button></div><p>챕터를 고르면 그 지점부터 실제 게임처럼 시작합니다. 원래 하던 이야기의 저장은 바뀌지 않습니다.</p><div id="chapterList"></div></div></section>
 
 <section id="calm" aria-label="소리와 놀람 설정" hidden><div><h2>소리와 놀람 설정</h2><div class="comfort"></div><button id="calmClose">닫기</button></div></section>
 

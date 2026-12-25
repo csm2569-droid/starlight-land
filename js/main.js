@@ -19,6 +19,7 @@ import { ParkMap } from './ui/map.js';
 import { Stage } from './ui/stage.js';
 import { Actor } from './monsters/actor.js';
 import { Game, saved as record } from './play/index.js';
+import { CHAPTERS, ChapterPanel, next, stateOf, label } from './play/chapters.js';
 import { Lens } from './play/lens.js';
 import { comfortPanel } from './play/comfort.js';
 
@@ -85,7 +86,7 @@ async function boot(saved = {}) {
   const layer = u => { map.under = u; $('ground').setAttribute('aria-pressed', !u); $('under').setAttribute('aria-pressed', u); map.draw();
     $('spots').replaceChildren(...D.FACILITIES.filter(f => !!f.under === u).map(f => { const b = document.createElement('button'); b.textContent = f.name; b.setAttribute('aria-current', f.name === place); b.onclick = () => map.go(f); return b; })); };
   const lockLabel = () => { const any = Object.keys(D.LOCKS).some(l => !locks.isSealed(l) && locks.isLocked(l)); $('all').textContent = any ? '잠금 구역 모두 열기' : '잠금 구역 모두 잠그기'; $('all').dataset.lock = any ? '' : '1'; };
-  function showMap(v) { if (!playing || panel || game?.frozen || game?.gallery?.studio.on) return; if (v) game?.stopTape(); mapOpen = v; $('mapPanel').hidden = !v; $('hud').hidden = v; input.setEnabled(!v); $('goalBox').hidden = !game?.story; if (v) { lockLabel(); layer(player.body.y < -4); $('close').focus(); } else canvas.focus(); }
+  function showMap(v) { if (!playing || panel || v && game.trial !== null && game.mount || game?.frozen || game?.gallery?.studio.on) return; if (v) game?.stopTape(); mapOpen = v; $('mapPanel').hidden = !v; $('hud').hidden = v; input.setEnabled(!v); $('goalBox').hidden = !game?.story; if (v) { lockLabel(); layer(player.body.y < -4); $('close').focus(); } else canvas.focus(); }
   const press = key => { if (playing && !mapOpen && !panel && !game.gallery?.studio.on) game.press(key); };
   const toggleBright = () => { if (game?.story) return; bright = !bright; $('light').setAttribute('aria-pressed', bright); };
   const toggleTorch = () => { if (game?.story) { game.toggleTorch(); return; } torch = !torch; $('torch').setAttribute('aria-pressed', torch); };
@@ -97,26 +98,30 @@ async function boot(saved = {}) {
   };
   const pause = v => { panel = v; input.setEnabled(!v && playing); if (!v) { canvas.focus(); if (matchMedia('(pointer:fine)').matches && navigator.userActivation?.isActive) input.lockPointer(); } };
   // 처음부터 다시: 저장을 지우고 화면을 새로 연다
-  const restart = () => { game.over = true; record.clear(); try { sessionStorage.setItem('starlight-new', '1'); } catch {} location.reload(); };
+  const restart = () => { game.over = true; if (game.trial !== null) { next.set(game.trial); return location.reload(); } record.clear(); try { sessionStorage.setItem('starlight-new', '1'); } catch {} location.reload(); };
   veil.set(!saved.story && !record.read()); view.spin = veil.on ? .035 : 0;
   // 둘러보기에서 정상과 폐허를 바꾼다. 내가 선 자리에서부터 번진다
   const turn = () => { if (!playing || game.story || veil.job || player.body.y < -4) return; const on = veil.on; veil.to(on ? -40 : 900, still ? 1.5 : 9, { at: player.body, soft: 12, curve: on ? t => 1 - (1 - t) ** 2.2 : t => t ** 2.2 }); view.spin = on ? 0 : .035; $('turn').setAttribute('aria-pressed', !on); };
-  const start = (story, state) => { if (playing) return; ready(story, state); play(); };
-  const ready = (story, state) => { if (story) { locks.reset(); for (const [id, v] of Object.entries(state?.locks ?? {})) if (id in D.LOCKS) locks.set(id, v); mend(state); player.teleport(state?.pos ?? D.START); bright = false; }
-    game = new Game({ scene, camera, renderer, world, view, air, player, input, sound, locks, stage, map, park, phone, daylight, pause, restart, veil }, { story, state }); map.game = story ? game : null; game.warm = warm; window.starlight.game = game;
+  const start = (story, state, trial) => { if (playing) return; ready(story, state, trial); play(); };
+  const ready = (story, state, trial = null) => { if (story) { locks.reset(); for (const [id, v] of Object.entries(state?.locks ?? {})) if (id in D.LOCKS) locks.set(id, v); mend(state); player.teleport(state?.pos ?? D.START); bright = false; }
+    game = new Game({ scene, camera, renderer, world, view, air, player, input, sound, locks, stage, map, park, phone, daylight, pause, restart, veil }, { story, state, trial, aim: CHAPTERS[trial]?.goal }); chapters.game = game; chapters.sync(); map.game = story ? game : null; game.warm = warm; window.starlight.game = game;
   };
   const play = () => {
-    const story = game.story; $('turn').hidden = story; playing = true; $('title').hidden = true; $('hud').hidden = false; input.setEnabled(true); canvas.focus(); sound.start(); game.begin();
+    const story = game.story; $('turn').hidden = story; $('chapterBtn').hidden = story && game.trial === null; playing = true; $('title').hidden = true; $('hud').hidden = false; input.setEnabled(true); canvas.focus(); sound.start(); game.begin();
   };
 
   const enter = (story, fresh) => { if (phone && !stage.full) stage.enterFull(); if (matchMedia('(pointer:fine)').matches) input.lockPointer(); for (const b of ['start', 'fresh', 'free']) $(b).disabled = true; $(story ? 'start' : 'free').textContent = '준비하는 중'; sound.engine.start(); setTimeout(() => { if (fresh) record.clear(); prepare(story, fresh ? null : record.read(), $(story ? 'start' : 'free')).catch(fell); }, 40); };
   // 시작하기 전에 둘레의 물건과 셰이더를 준비한다. 준비하는 동안 3D 화면은 가려 둔다
-  const prepare = async (story, state, btn) => { ready(story, state); getting = true; canvas.style.opacity = 0; if (story) player.applyTo(camera); try { await warm.ready({ foe: game.stalker, sound: sound.engine, draw: () => renderer.render(scene, camera), say: k => { if (btn) btn.textContent = `준비하는 중 ${Math.round(k * 100)}%`; } }); } catch (e) { console.warn('미리 준비하지 못했습니다', e); } getting = false; canvas.style.opacity = ''; t0 = performance.now(); play(); };
-  $('start').onclick = () => enter(true); $('fresh').onclick = () => { if ($('fresh').dataset.sure) return enter(true, true); $('fresh').dataset.sure = 1; $('fresh').textContent = '저장된 진행을 지우고 새로 시작'; }; $('free').onclick = () => enter(false);
+  const prepare = async (story, state, btn, trial) => { ready(story, state, trial); getting = true; canvas.style.opacity = 0; if (story) player.applyTo(camera); try { await warm.ready({ foe: game.stalker, sound: sound.engine, draw: () => renderer.render(scene, camera), say: k => { if (btn) btn.textContent = `준비하는 중 ${Math.round(k * 100)}%`; } }); } catch (e) { console.warn('미리 준비하지 못했습니다', e); } getting = false; canvas.style.opacity = ''; t0 = performance.now(); play(); };
+  $('start').onclick = () => enter(true); $('fresh').onclick = () => { if ($('fresh').dataset.sure) return enter(true, true); $('fresh').dataset.sure = 1; $('fresh').textContent = '저장된 진행을 지우고 새로 시작'; }; $('free').onclick = () => chapters.show(true);
+  // 챕터 고르기 (play/chapters.js). 놀던 중에 다른 챕터를 고르면 화면을 새로 열고, 첫 화면의 단추로 바로 시작한다
+  const chapters = new ChapterPanel({ toggle: v => { if (playing) { v && document.exitPointerLock?.(); pause(v); } }, pick: n => { if (playing) { game.save(); game.over = true; next.set(n); return location.reload(); } chapters.show(false); if (game) return; tryOut(n); } });
+  const tryOut = n => { if (n === 'free') return enter(false); if (phone && !stage.full) stage.enterFull(); if (matchMedia('(pointer:fine)').matches) input.lockPointer(); for (const b of ['start', 'fresh', 'free']) $(b).disabled = true; $('start').textContent = '준비하는 중'; sound.engine.start(); setTimeout(() => prepare(true, stateOf(n), $('start'), n).catch(fell), 40); };
+  $('chapterBtn').onclick = () => playing && !panel && !mapOpen && !game.frozen && !game.gallery?.studio.on && !game.gallery?.evo && chapters.show(true);
   $('mapBtn').onclick = () => showMap(true); $('close').onclick = () => showMap(false); $('light').onclick = toggleBright; $('torch').onclick = toggleTorch; $('full').onclick = () => stage.toggleFull(); $('full').hidden = !stage.canFull; $('turn').onclick = turn;
   $('ground').onclick = () => layer(false); $('under').onclick = () => layer(true);
   $('all').onclick = () => { $('all').dataset.lock ? locks.reset() : locks.setAll(false); lockLabel(); map.draw(); };
-  input.actions = { KeyM: () => showMap(!mapOpen), KeyE: () => panel ? game.ui.close() : press('E'), KeyQ: () => press('Q'), KeyG: () => playing && !mapOpen && !panel && game.tosser.toss(), KeyR: () => press('R'), KeyI: () => playing && !mapOpen && game.story && game.ui.toggleBag(), Tab: () => playing && !mapOpen && game.story && game.ui.toggleBag(), KeyF: () => playing && !mapOpen && toggleTorch(), KeyB: () => playing && toggleBright(), KeyV: () => playing && !mapOpen && turn(), Escape: () => !$('calm').hidden ? calm(false) : panel ? game.ui.close() : mapOpen && showMap(false) };
+  input.actions = { KeyM: () => showMap(!mapOpen), KeyE: () => chapters.open ? 0 : panel ? game.ui.close() : press('E'), KeyQ: () => press('Q'), KeyG: () => playing && !mapOpen && !panel && game.tosser.toss(), KeyR: () => press('R'), KeyI: () => playing && !mapOpen && game.story && game.ui.toggleBag(), Tab: () => playing && !mapOpen && game.story && game.ui.toggleBag(), KeyF: () => playing && !mapOpen && toggleTorch(), KeyB: () => playing && toggleBright(), KeyV: () => playing && !mapOpen && turn(), Escape: () => chapters.open ? chapters.show(false) : !$('calm').hidden ? calm(false) : panel ? game.ui.close() : mapOpen && showMap(false) };
   $('light').setAttribute('aria-pressed', bright); $('torch').setAttribute('aria-pressed', torch);
 
   const soundUI = () => { const off = sound.muted || !sound.volume; $('sound').setAttribute('aria-pressed', off); $('sound').setAttribute('aria-label', off ? '소리 켜기' : '소리 끄기'); $('volume').value = off ? 0 : Math.round(sound.volume * 100); };
@@ -156,11 +161,12 @@ async function boot(saved = {}) {
   renderer.setAnimationLoop(tick);
 
   const old = record.read(); $('start').disabled = false; $('start').textContent = old ? '이어하기' : '이야기 시작'; $('fresh').hidden = !old; $('free').hidden = false;
-  window.claude?.hot?.snapshot?.(() => ({ playing: playing && !game?.over, story: !!game?.story, state: game?.story ? structuredClone(game.snapshot()) : null, bright, torch, locks: { ...locks.state }, pos: { x: player.body.x, y: player.body.y, z: player.body.z, yaw: player.yaw } }));
+  window.claude?.hot?.snapshot?.(() => ({ playing: playing && !game?.over, story: !!game?.story, trial: game?.trial ?? null, state: game?.story ? structuredClone(game.snapshot()) : null, bright, torch, locks: { ...locks.state }, pos: { x: player.body.x, y: player.body.y, z: player.body.z, yaw: player.yaw } }));
   // 콘솔이나 이후 시스템에서 쓸 수 있는 진입점
-  window.starlight = { THREE, scene, camera, renderer, park, world, locks, player, input, view, air, veil, sound, frame, stage, data: D, start, prepare, warm };
+  window.starlight = { THREE, scene, camera, renderer, park, world, locks, player, input, view, air, veil, sound, frame, stage, data: D, start, prepare, warm, chapters };
   let again = false; try { again = !!sessionStorage.getItem('starlight-new'); sessionStorage.removeItem('starlight-new'); } catch {}
-  if (saved.playing && !again) prepare(!!saved.story, saved.state, $('start')); addEventListener('pagehide', () => game?.save()); document.addEventListener('visibilitychange', () => document.hidden && playing && game.save());
+  const chosen = next.take(); if (chosen !== null && !saved.playing) { $('start').textContent = chosen === 'free' ? '맵 둘러보기 시작' : `${label(chosen)} 시작`; $('start').onclick = () => tryOut(chosen); $('fresh').hidden = true; $('free').textContent = '다른 챕터 고르기'; }
+  if (saved.playing && !again) prepare(!!saved.story, saved.state, $('start'), saved.trial ?? null); addEventListener('pagehide', () => game?.save()); document.addEventListener('visibilitychange', () => document.hidden && playing && game.save());
 }
 
 // 사이트에서 입장할 때까지 기다린다. 하던 게임이 있으면(새 버전으로 바뀐 경우) 바로 이어 간다

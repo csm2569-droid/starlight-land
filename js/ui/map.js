@@ -7,7 +7,7 @@ export class ParkMap {
   constructor(canvas, locks, onWarp) {
     this.go = onWarp; this.canvas = canvas; this.locks = locks; this.under = false; this.player = null;
     canvas.addEventListener('click', e => {
-      if (this.game) return; // 이야기에서는 지도로 이동할 수 없다
+      if (this.game && this.game.trial === null) return; // 이야기에서는 지도로 이동할 수 없다. 챕터 시험에서는 할 수 있다
       const x = (e.offsetX - this.ox) / this.k, z = (e.offsetY - this.oy) / this.k; // offset 좌표는 무대가 돌아가 있어도 맞다
       const list = D.FACILITIES.filter(f => !!f.under === this.under);
       let best = null, bd = 45; for (const f of list) { const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; best = f; } }

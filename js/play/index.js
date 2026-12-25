@@ -63,8 +63,8 @@ const fresh = () => ({ v: VERSION, act: 'gala', hist: {}, items: { invite: 1, ph
 
 export class Game {
   // env = { scene, camera, renderer, world, view, air, player, input, sound, locks, stage, map, phone, daylight, reset }
-  constructor(env, { story, state }) {
-    Object.assign(this, env); this.story = story; this.mats = env.view.mats; this.THREE = THREE; this.spots = []; this.culls = []; this.haunts = []; this.hides = []; this.phones = []; this.radios = []; this.clocks = []; this.switches = []; this.lamps = new Map(); this.jobs = []; this.tapes = [];
+  constructor(env, { story, state, trial = null, aim = null }) {
+    Object.assign(this, env); this.aim = aim; this.story = story; this.trial = trial; this.god = false; this.mats = env.view.mats; this.THREE = THREE; this.spots = []; this.culls = []; this.haunts = []; this.hides = []; this.phones = []; this.radios = []; this.clocks = []; this.switches = []; this.lamps = new Map(); this.jobs = []; this.tapes = [];
     this.state = state ? { ...fresh(), act: 'ruin', ...structuredClone(state) } : fresh(); if (!this.state.items.phone) { this.state.items.phone = 1; this.state.got.unshift('phone'); } this.mount = this.opening = null; this.eye = { x: 0, y: 0, z: 0, yaw: 0 }; this.lookDir = new THREE.Vector3(); this.saveIn = 0; this.cullIn = 0; this.trail = []; this.target = null; this.hidden = this.peeking = null; this.torchDim = 1; this.tremble = 0; this.time = 0; this.figure = new Figures(this.mats);
     const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'), gr = q.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,244,214,1)'); gr.addColorStop(.2, 'rgba(255,232,180,.5)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); q.fillStyle = gr; q.fillRect(0, 0, 32, 32); this.spark = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .3 });
     this.nav = new Nav(env.world); env.locks.onChange(() => this.nav.clear()); this.ui = new PlayUI(this); this.doors = new Doors(this); this.sound.onStep = (kind, v, at) => this.step(kind, v, at);
@@ -81,7 +81,7 @@ export class Game {
   flag(id) { return !!this.state.flags[id]; }
   setFlag(id, v = 1) { this.state.flags[id] = v; this.dirty(); this.ui.refresh(); }
   get truths() { return TRUTHS.filter(t => this.state.truths[t.id]).length; }
-  get goal() { return this.swarm?.goal ?? (this.opening ? this.opening.goal : this.story ? GOALS.find(g => !g.done(this)) : null); }
+  get goal() { return this.swarm?.goal ?? (this.aim && !this.aim.done(this) ? this.aim : null) ?? (this.opening ? this.opening.goal : this.story ? GOALS.find(g => !g.done(this)) : null); }
   dirty() { this.changed = true; }
   clue(id) { if (!CLUES[id] || this.state.clues[id]) return; this.state.clues[id] = 1; const t = TRUTHS.find(t => !this.state.truths[t.id] && t.need.every(n => this.state.clues[n])); if (t) { this.state.truths[t.id] = 1; this.after(2.5, () => { this.shot('dread', { bus: 'dread', wide: true, solid: false, gain: .3, length: 4, fadeIn: 1, fadeOut: 2 }); this.ui.truth(t); }); } this.dirty(); this.ui.refresh(); }
   give(id) {
@@ -206,20 +206,25 @@ export class Game {
     const b = this.player.body, s = this.state; if (!this.foe?.live && !this.hidden && !this.frozen && !this.mount && b.grounded !== false) { s.pos = { x: b.x, y: b.y, z: b.z, yaw: this.player.yaw }; const l = s.safe[s.safe.length - 1]; if (!l || hypot(l.x - b.x, l.z - b.z) > 20) { s.safe.push({ ...s.pos }); if (s.safe.length > 6) s.safe.shift(); } }
     s.doors = this.act === 'gala' ? undefined : this.doors.save(); s.locks = { ...this.locks.state }; if (this.hidden) return { ...s, torch: this.hidden.torch }; return s;
   }
-  save() { if (!this.story || this.over || this.mount) return; this.saveIn = 0; this.changed = false; saved.write(this.snapshot()); }
+  save() { if (!this.story || this.trial !== null || this.over || this.mount) return; this.saveIn = 0; this.changed = false; saved.write(this.snapshot()); }
 
   // 잡혔을 때: 어두워지고, 조금 전에 지나온 곳에서 깨어난다. 물건은 잃지 않고 배터리만 준다. 글은 cast.js의 FATES
   caught(f = this.foe) {
-    if (this.frozen || this.evolve.on) return; this.plunge.dropped(); this.waltz.dropped(); this.meet.dropped(); this.crush.dropped(); this.launch.dropped(); this.rail.dropped(); this.exhibit.dropped(); this.pincer.dropped(); this.teacup.dropped(); this.clock.dropped(); this.orgel.dropped(); this.aloft.dropped(); if (!this.story) return this.gallery.caught(f); const F = FATES[f.id]; this.frozen = true; this.state.caught++; const n = this.state.cast.fates ??= {}; n[f.id] = (n[f.id] ?? 0) + 1; this.stopTape(); if (this.peeking) this.unpeek(); if (this.hidden) { this.unlight('hide'); this.hidden.kit.root.userData.off = false; this.hidden = null; this.ui.veil(''); } f.hunted = 0; f.grabs(); this.scares.play(f, { kill: true, dir: Math.atan2(-f.dir[0], -f.dir[1]) }); const scene = f.actor?.spec.scene, K = scene ? scene.lead.kill + .3 + scene.len : 1.9, o = K - 1.9;
+    if (this.god) return this.spared(f); if (this.frozen || this.evolve.on) return; this.plunge.dropped(); this.waltz.dropped(); this.meet.dropped(); this.crush.dropped(); this.launch.dropped(); this.rail.dropped(); this.exhibit.dropped(); this.pincer.dropped(); this.teacup.dropped(); this.clock.dropped(); this.orgel.dropped(); this.aloft.dropped(); if (!this.story) return this.gallery.caught(f); const F = FATES[f.id]; this.frozen = true; this.state.caught++; const n = this.state.cast.fates ??= {}; n[f.id] = (n[f.id] ?? 0) + 1; this.stopTape(); if (this.peeking) this.unpeek(); if (this.hidden) { this.unlight('hide'); this.hidden.kit.root.userData.off = false; this.hidden = null; this.ui.veil(''); } f.hunted = 0; f.grabs(); this.scares.play(f, { kill: true, dir: Math.atan2(-f.dir[0], -f.dir[1]) }); const scene = f.actor?.spec.scene, K = scene ? scene.lead.kill + .3 + scene.len : 1.9, o = K - 1.9;
     if (F.veil) this.after(K - .35, () => this.ui.veil(F.veil)); this.after(K, () => { this.ui.black(5, true); }); for (const [t, line] of F.lines) this.after(t + .3 + o, () => this.ui.fate(line)); this.after(6.5 + o, () => {
       this.scares.end(); this.scares.rest(90); f.vanish(); this.swarm.fell(); this.ui.veil(''); const p = this.player.body, back = [...this.state.safe].reverse().find(q => hypot(q.x - p.x, q.z - p.z) > 25) ?? this.state.safe[0] ?? D.START; this.player.teleport(back); this.player.pitch = 0; this.trail = []; this.state.battery *= .6; this.state.torch = true; this.ui.fate(''); this.frozen = false; this.events.rest(60); this.cast.rest(80); this.say(n[f.id] === 1 ? F.first : F.again, 6); this.dirty(); this.ui.refresh();
     });
+  }
+  // 무적 모드(chapters.js): 붙잡히지 않는다. 몬스터는 한 걸음 앞에서 멈춰 서 있다가, 이야기에서는 물러간다. 그래야 추격으로 끝나는 사건도 이어진다
+  spared(f) {
+    const t = this.time; if (t - (f.sparedAt ?? -9) > 2) f.sparedFrom = t; f.sparedAt = t; if (t > (this.sparedSay ?? -1)) { this.sparedSay = t + 12; this.say('무적 모드라서 붙잡히지 않았습니다.', 3); }
+    if (this.hidden?.saw) { this.hidden.saw = false; f.lose(); return; } if (this.story && !this.swarm.active && t - f.sparedFrom > 5 && f.mode === 'chase') { f.sparedAt = -9; f.enter('leave'); }
   }
   // 배치도에 표시할, 아직 살펴보지 않은 곳
   leads(under) { if (this.act === 'gala') return []; const w = this.has('map_w'), e = this.has('map_e'); const s = this.has('guide_map'); return this.objects.leads().filter(o => o.under === under && (o.z > 196 && abs(o.x) < 62 && s || (o.x < 0 ? w : e))); }
   finale() { if (this.swarm.begin()) return; this.events.finale(); }
   // 모자란 결말 뒤: 영사기를 켜기 전으로 돌아가 남은 단서를 찾을 수 있다
   resume() { this.state.flags.ended = 0; this.events.ending = null; this.events.faded = 0; this.events.handover = null; this.over = this.frozen = false; this.trail = []; this.player.teleport({ x: 0, y: D.UNDER.floor + .1, z: -140, yaw: 0 }); this.events.rest(60); this.say('아직 이어지지 않은 기록이 있다. 가방의 사건 기록을 확인하자.', 6); this.dirty(); this.ui.refresh(true); this.save(); }
-  finish() { saved.clear(); }
+  finish() { if (this.trial === null) saved.clear(); }
   begin() { this.ui.begin(); if (this.opening) return this.opening.begin(); if (this.story && !this.state.done.intro) { this.state.done.intro = 1; this.events.rest(40); this.after(1.2, () => this.read('letter')); } }
 }

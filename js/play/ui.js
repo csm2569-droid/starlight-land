@@ -18,7 +18,7 @@ const ENDINGS = {
 
 export class PlayUI {
   constructor(game) {
-    this.g = game; this.mode = null; this.last = ''; this.icons = new Map(); this.queue = []; const g = game; $('hud').classList.toggle('story', g.story); $('mapPanel').classList.toggle('story', g.story); $('bag').hidden = !g.story; $('light').hidden = g.story; $('charge').hidden = true; for (const id of ['say', 'sub', 'goal', 'warn']) $(id).textContent = ''; $('toasts').replaceChildren(); $('veil').className = ''; if (!g.story) return;
+    this.g = game; this.mode = null; this.last = ''; this.icons = new Map(); this.queue = []; const g = game; $('hud').classList.toggle('story', g.story); $('mapPanel').classList.toggle('story', g.story && g.trial === null); $('bag').hidden = !g.story; $('light').hidden = g.story; $('charge').hidden = true; for (const id of ['say', 'sub', 'goal', 'warn']) $(id).textContent = ''; $('toasts').replaceChildren(); $('veil').className = ''; if (!g.story) return;
     $('bag').onclick = () => this.bag(); $('bagClose').onclick = $('readClose').onclick = () => this.close(); for (const b of document.querySelectorAll('#bagTabs [data-tab]')) b.onclick = () => this.bag(b.dataset.tab); $('zoomIn').onclick = () => this.zoom(1.35); $('zoomOut').onclick = () => this.zoom(1 / 1.35); $('flip').onclick = () => this.flip();
     const v = $('sheet'), P = new Map(); v.onwheel = e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * .0016)); };
     v.onpointerdown = e => { P.set(e.pointerId, g.stage.point(e)); try { v.setPointerCapture(e.pointerId); } catch {} }; v.onpointerup = v.onpointercancel = e => P.delete(e.pointerId);
