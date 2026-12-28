@@ -25,7 +25,7 @@ export class Monster {
     })().catch(e => { console.warn('몬스터를 불러오지 못했습니다', this.id, e); this.failed = true; });
   }
   // 재질은 버리지 않는다. 버리면 셰이더까지 지워져 다음 몬스터가 나올 때 다시 만드느라 화면이 멈춘다
-  unload() { if (this.live || this.staged || this.g.scares?.next === this.id || !this.actor) return; const a = this.actor; a.wreck.dispose(); this.fig.remove(a.root); a.root.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); }); for (const t of this.model.maps) { t.image?.close?.(); t.dispose(); } this.actor = this.model = this.loading = null; }
+  unload() { if (this.live || this.staged || !this.actor) return; const a = this.actor; a.wreck.dispose(); this.fig.remove(a.root); a.root.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); }); for (const t of this.model.maps) { t.image?.close?.(); t.dispose(); } this.actor = this.model = this.loading = null; }
   get ready() { return !!this.actor; }
   get d() { const p = this.g.player.body; return hypot(this.body.x - p.x, this.body.z - p.z, (this.body.y - p.y) * 1.5); }
 
@@ -33,7 +33,7 @@ export class Monster {
     if (!o.debut && this.g.debuts?.stop(this.id, mode)) return false; // 첫 등장 전에는 어디에도 나오지 않는다
     const b = this.body, g = this.g, q = g.player.body; Object.assign(b, { x: p.x, y: p.y, z: p.z, vy: 0, grounded: true }); g.world.move(b, 0, 0); this.live = true; this.mode = mode; this.t = 0; this.aware = o.aware ?? 0; this.lost = this.stuck = 0; this.at = o.at ?? this.closest(); this.clock = {}; this.giveUp = false; this.wait = 0; this.bang = 0; this.lookIn = 0; this.seen = false; this.act = o.act ?? 'idle'; this.looks = true; this.v = this.spin = this.pause = this.stoop = this.cock = this.away = this.stance = this.charge = 0; this.lash = 0; this.glance = this.atDoor = null; this.way = 0; this.yaw = o.yaw ?? atan2(q.x - p.x, q.z - p.z); this.air = null; this.g.mut?.tune(this); this.fig.visible = true; this.actor?.place(b.x, b.y, b.z, this.yaw); this.begin?.(o); this.pose(0);
   }
-  vanish() { if (this.live) { this.g.cast?.ended(this); if (this.hunted) this.g.scares.escaped(this); } this.hunted = 0; this.live = false; this.mode = 'hidden'; this.fig.visible = false; this.fear = 0; this.aware = 0; this.sees = this.seen = false; for (const s of this.voices) this.g.sound.engine.set(s.v, 0, .3); this.voices = []; this.hushed?.(); this.g.sound.threat(0, null, this.id); this.prowl = null; }
+  vanish() { if (this.live) { this.g.cast?.ended(this); } this.hunted = 0; this.live = false; this.mode = 'hidden'; this.fig.visible = false; this.fear = 0; this.aware = 0; this.sees = this.seen = false; for (const s of this.voices) this.g.sound.engine.set(s.v, 0, .3); this.voices = []; this.hushed?.(); this.g.sound.threat(0, null, this.id); this.prowl = null; }
   // 손전등이 깜빡이는 사이에 사라진다
   blinkOut(then) { if (this.going) return; this.going = true; const g = this.g; g.flick = .55; g.shot('switch', { ...g.ear(), cut: 1, gain: .2, rate: .7, bus: 'machine' }); g.after(.2, () => { this.going = false; if (!this.live) return; then ? then() : this.vanish(); }); }
   closest() { let k = 0, bd = 1e9; this.g.trail.forEach((q, i) => { const d = hypot(q.x - this.body.x, q.z - this.body.z) + abs(q.y - this.body.y) * 3; if (d < bd) { bd = d; k = i; } }); return k; }

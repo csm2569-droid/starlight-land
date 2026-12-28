@@ -86,7 +86,7 @@ export class Doors {
       if (!r?.needs && this.within(q, p)) return this.lock(q, false);
       this.rattle(q); g.noise(9, q, 'door'); return g.say(r?.text ? r.text + '.' : '잠겨 있다.');
     }
-    if (!this.swing(q, !this.opened(q), p) && this.opened(q)) return g.say('문이 닫히지 않는다.'); if (this.opened(q)) g.scares.door(q); else { q.rushed = g.prowl.chased; q.shutAt = g.time; } g.noise(NOISE.door * (q.steel ? 1.35 : 1), q, 'door');
+    if (!this.swing(q, !this.opened(q), p) && this.opened(q)) return g.say('문이 닫히지 않는다.'); if (!this.opened(q)) { q.rushed = g.prowl.chased; q.shutAt = g.time; } g.noise(NOISE.door * (q.steel ? 1.35 : 1), q, 'door');
   }
   choices(q) { // 화면에 띄울 동작 [키, 글, 함수]
     const p = this.g.player.body, out = []; if (q.locked) { const n = q.rule?.needs; out.push(['E', n && !q.rule.chain ? (this.g.has(n) ? q.rule.verb ?? '열쇠로 열기' : '열기') : n ? (this.g.has(n) ? '사슬 끊기' : '사슬 살펴보기') : this.within(q, p) ? '잠금 풀기' : '열기', () => this.use(q)]); }

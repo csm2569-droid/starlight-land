@@ -23,7 +23,7 @@ export class Haunt {
   // ── 지금 일어나도 되는지 ──
   get busy() { return this.jobs.length > 0 || this.list.some(p => p.live.length); }
   get clear() {
-    const g = this.g; if (this.free) return !g.frozen && !g.evolve?.on; return g.act === 'ruin' && g.flag('gate_shut') && !g.mount && !g.opening && !g.frozen && !g.reading && !g.hidden && !g.peeking && !g.over && !g.events.ending && !g.tapes.length && !g.echo.scene && !g.echo.eyes && !g.greeter.on && !g.scares.busy && !g.scares.chased && !g.prowl.all().length && !g.events.ghosts.length && !AFFAIRS.some(k => g[k]?.busy) && !g.carousel?.job;
+    const g = this.g; if (this.free) return !g.frozen && !g.evolve?.on; return g.act === 'ruin' && g.flag('gate_shut') && !g.mount && !g.opening && !g.frozen && !g.reading && !g.hidden && !g.peeking && !g.over && !g.events.ending && !g.tapes.length && !g.echo.scene && !g.echo.eyes && !g.greeter.on && !g.scares.busy && !g.cine?.locked && !g.prowl.all().some(m => m.tracking || m.d < HAUNT.near) && !g.events.ghosts.length && !AFFAIRS.some(k => g[k]?.busy) && !g.carousel?.job;
   }
   // 등장을 마친 몬스터가 많을수록, 같은 구역을 여러 번 찾을수록 뜸해진다
   get pace() { const g = this.g; if (this.free) return 1; const n = 6 - g.debuts.left.length, v = min(3, (g.cast.s.visits[g.cast.where(g.player.body)] ?? 1) - 1); return (1 + n * HAUNT.debut) * (1 + v * HAUNT.visit) * (comfort.gentle ? 1.5 : 1); }
@@ -42,8 +42,9 @@ export class Haunt {
   }
   play(n, at) {
     if (this['do_' + n](at) === false) return false; const g = this.g, S = SCENES[n]; this.log.push([+g.time.toFixed(1), n, at?.id ?? '']); if (this.log.length > 120) this.log.shift(); if (at && typeof at === 'object') this.used.set(at, g.time); this.recent = [n, ...this.recent].slice(0, 5); this.hard = S.loud ? (this.hard ?? 0) + 1 : 0; this.over = 0; if (this.free) return true;
-    this.s.n++; this.s.by[n] = (this.s.by[n] ?? 0) + 1; const k = this.pace; if (this.left > 0) { this.left--; this.waitIn = rnd(...HAUNT.loud) * k; this.calm = min(this.calm, HAUNT.ease * .3); } else { this.left = floor(rnd(HAUNT.burst[0] - 1, HAUNT.burst[1])); this.waitIn = rnd(...(this.left ? HAUNT.loud : HAUNT.quiet)) * k; this.calm = this.left ? 4 : 0; } if (!this.left) this.waitIn = max(this.waitIn, HAUNT.quiet[0] * k);
-    g.events.rest(20); g.scares.rest(S.loud ? 26 : 16); g.cast.rest?.(14); g.dirty(); return true;
+    this.s.n++; this.s.by[n] = (this.s.by[n] ?? 0) + 1; const k = this.pace; if (this.left > 0) { this.left--; this.waitIn = rnd(...HAUNT.loud) * k; this.calm = min(this.calm, HAUNT.ease * .3); } else { this.left = floor(rnd(HAUNT.burst[0] - 1, HAUNT.burst[1])); this.waitIn = rnd(...(this.left ? HAUNT.loud : HAUNT.quiet)) * k; this.calm = this.left ? 4 : 0; } if (!this.left) this.waitIn = rnd(...HAUNT.quiet) * k;
+    g.events.randomIn = max(g.events.randomIn ?? 0, 9); g.cast.rest?.(4); // 자주 일어나므로 몬스터의 순찰과 추격은 미루지 않는다
+    g.dirty(); return true;
   }
   // 이름으로 곧장 부른다 (events.js, 맵 둘러보기, 검사). 둘레에 쓸 물건이 없으면 false
   start(n) { if (this.busy) return false; if (!SCENES[n]) return false; const at = this['find_' + n]?.(true); return at ? this.play(n, at) : false; }
@@ -120,13 +121,13 @@ export class Haunt {
   find_wall(w) { const g = this.g, b = g.sound.space.building(g.eye); if (!b) return null; const e = g.eye, S = [[abs(e.x - (b.x - b.w / 2)), b.x - b.w / 2, e.z], [abs(e.x - (b.x + b.w / 2)), b.x + b.w / 2, e.z], [abs(e.z - (b.z - b.d / 2)), e.x, b.z - b.d / 2], [abs(e.z - (b.z + b.d / 2)), e.x, b.z + b.d / 2]].sort((a, c) => a[0] - c[0])[0]; const up = S[0] > 6 || Math.random() < .35; return { id: 'wall', x: up ? e.x + rnd(-2, 2) : S[1], y: up ? min(b.y + b.h, e.y + 3.4) : e.y + rnd(-.8, .5), z: up ? e.z + rnd(-2, 2) : S[2] }; }
   do_wall(p) { this.boom('in_wall', p, { cut: floor(Math.random() * 4), gain: 1.1, ref: 3.5 }); return true; }
 
-  // ── 물건을 조사하는 순간 ── 조사한 바로 그 물건에서 난다. true면 scare.js의 돌발은 건너뛴다
+  // ── 물건을 조사하는 순간 ── 조사한 바로 그 물건에서 난다.
   inspect(kit) {
-    const g = this.g; if (!kit?.at || !this.clear || this.free || this.calm < HAUNT.ease * .6 || g.time - this.big < 30 || Math.random() > HAUNT.inspect * (this.s.asked === kit.o.id ? .2 : 1)) return false; const p = kit.at(0, .8, .1), n = { desk: 'fall_wood', locker: 'hollow', wardrobe: 'hollow', cupboard: 'hollow', radio: 'shortout', switch: 'shortout', breaker: 'shortout', panel: 'shortout', computer: 'shortout', toy: 'toy_wrong', printer: 'shortout' }[kit.o.type] ?? any(['fall_wood', 'in_wall', 'fall_metal']); this.s.asked = kit.o.id;
-    g.after(rnd(.35, .9), () => { if (!this.clear) return; const s = this.props('shelf', .8, 4, PI)[0]; if (s?.left.length && Math.random() < .5) s.shelfGo(); else this.boom(n, p, { cut: floor(Math.random() * 3), gain: 1.05, ref: 3.5, strong: true }); this.log.push([+g.time.toFixed(1), 'inspect', kit.o.id]); }); this.rest(24 * this.pace); g.scares.rest(20); return true;
+    const g = this.g; if (!kit?.at || !this.clear || this.free || this.calm < HAUNT.ease * .6 || g.time - this.big < 15 || Math.random() > HAUNT.inspect * (this.s.asked === kit.o.id ? .2 : 1)) return false; const p = kit.at(0, .8, .1), n = { desk: 'fall_wood', locker: 'hollow', wardrobe: 'hollow', cupboard: 'hollow', radio: 'shortout', switch: 'shortout', breaker: 'shortout', panel: 'shortout', computer: 'shortout', toy: 'toy_wrong', printer: 'shortout' }[kit.o.type] ?? any(['fall_wood', 'in_wall', 'fall_metal']); this.s.asked = kit.o.id;
+    g.after(rnd(.35, .9), () => { if (!this.clear) return; const s = this.props('shelf', .8, 4, PI)[0]; if (s?.left.length && Math.random() < .5) s.shelfGo(); else this.boom(n, p, { cut: floor(Math.random() * 3), gain: 1.05, ref: 3.5, strong: true }); this.log.push([+g.time.toFixed(1), 'inspect', kit.o.id]); }); this.rest(10 * this.pace); return true;
   }
   // 빈 캐비닛을 직접 열었을 때
-  inspected(p) { if (!this.clear || this.free || this.g.time - this.big < 20 || Math.random() > .4) return false; this.boom('hollow', p.at(0, 1, .2), { cut: floor(Math.random() * 3), gain: 1.1, ref: 3, strong: true }); this.rest(20); this.g.say('안쪽에서 무언가 긁는 소리가 났다. 하지만 비어 있다.', 3.5); return true; }
+  inspected(p) { if (!this.clear || this.free || this.g.time - this.big < 12 || Math.random() > .55) return false; this.boom('hollow', p.at(0, 1, .2), { cut: floor(Math.random() * 3), gain: 1.1, ref: 3, strong: true }); this.rest(10); this.g.say('안쪽에서 무언가 긁는 소리가 났다. 하지만 비어 있다.', 3.5); return true; }
 
   // ── 맵 둘러보기: 누를 때마다 둘레에서 할 수 있는 다음 사건 ──
   next() { const g = this.g; if (this.busy) return; const K = Object.keys(SCENES); for (let i = 1; i <= K.length; i++) { const n = K[((this.turn ?? -1) + i) % K.length]; if (this.start(n)) { this.turn = K.indexOf(n); g.ui.say(SCENES[n].name, 3); return n; } } g.ui.say('이 둘레에는 움직일 물건이 없습니다. 건물 안으로 가 보세요.', 3); return null; }

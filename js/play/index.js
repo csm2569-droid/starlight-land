@@ -88,7 +88,7 @@ export class Game {
   give(id) {
     const it = ITEMS[id]; this.state.items[id] = this.count(id) + 1; if (!this.state.got.includes(id)) this.state.got.push(id); if (it.snd) for (const [n, o] of it.snd) this.shot(n, { ...this.ear(), send: .2, bus: 'machine', ...o }); else this.sound.engine.shot('take', { ...this.ear(), gain: .5, send: .2, bus: 'machine' });
     if (it.kind === 'key' && !it.snd) this.sound.engine.shot('lock', { ...this.ear(), cut: 1, gain: .35, rate: 1.5, bus: 'machine' }); this.ui.got(id); if (it.clue) this.clue(it.clue);
-    if (it.doc) { if (it.kind === 'tape') this.after(1.2, () => this.tape(it.doc)); else this.read(it.doc, { item: id }); } this.dirty(); this.ui.refresh(); if (it.then) this.events?.item(it.then); this.scares?.item(it.then);
+    if (it.doc) { if (it.kind === 'tape') this.after(1.2, () => this.tape(it.doc)); else this.read(it.doc, { item: id }); } this.dirty(); this.ui.refresh(); if (it.then) this.events?.item(it.then);
   }
   spend(id) { if (!this.has(id)) return false; this.state.items[id]--; this.dirty(); this.ui.refresh(); return true; }
   read(doc, opt) { if (!this.state.docs.includes(doc)) this.state.docs.push(doc); this.clue(doc); this.dirty(); this.ui.open(doc, opt); }
@@ -153,7 +153,7 @@ export class Game {
   }
   gateNear(g) { const p = this.player.body, d = g.axis === 'x' ? [0, g.z - p.z] : [g.x - p.x, 0]; return hypot(...d) < 3.4; }
   rattleGate(g) { this.shot('rattle', { x: g.x, y: g.y + 1.2, z: g.z, from: [0, 1], gain: .5, ref: 3, solid: false, bus: 'machine' }); this.noise(9); }
-  press(key) { if (this.paused || this.frozen || this.cine.locked) return; const a = this.target?.acts.find(a => a[0] === key); if (a) { const s = this.target; a[2](); this.lookIn = 0; if (s.kind === 'spot' && !this.hidden && !this.frozen && !/획득|숨기|읽기/.test(a[1])) this.haunt.inspect(s.key.kit) || this.scares.inspect(s.key.kit); } }
+  press(key) { if (this.paused || this.frozen || this.cine.locked) return; const a = this.target?.acts.find(a => a[0] === key); if (a) { const s = this.target; a[2](); this.lookIn = 0; if (s.kind === 'spot' && !this.hidden && !this.frozen && !/획득|숨기|읽기/.test(a[1])) this.haunt.inspect(s.key.kit); } }
 
   // ── 숨기와 문틈 보기 ──
   hide(kit) {
@@ -163,7 +163,7 @@ export class Game {
   unhide(force) { const h = this.hidden; if (!h || (!force && h.t < .5)) return; this.hidden = null; this.unlight('hide'); const k = h.kit, s = k.at(0, 0, k.front); this.player.teleport({ x: s.x, y: this.player.body.y, z: s.z, yaw: this.player.yaw }); k.root.userData.off = false; k.root.visible = true; k.swing(1, true); k.swing(0); this.state.torch = h.torch; this.ui.veil(''); this.shot('door_shut', { ...k.at(0, 1, .3), cut: 3, gain: .3, rate: 1.1, ref: 2, solid: false, bus: 'machine' }); this.noise(5); this.ui.refresh(); }
   peek(q) {
     const p = this.player.body, [, v] = this.doors.local(q, p), side = v > 0 ? 1 : -1, was = q.goal; if (!q.locked && q.goal < .06) { q.dir = side > 0 ? -1 : 1; q.goal = .1; q.speed = .35; this.shot('door_open', { x: q.x, y: q.y + 1, z: q.z, from: q.steel ? [2] : [0], gain: .16, rate: .7, ref: 2, solid: false, bus: 'machine' }); }
-    const u = q.locked ? 0 : q.leaves.length > 1 ? 0 : q.w / 2 - .12, c = cos(q.rot), n = sin(q.rot), far = -side * (q.locked ? .12 : .1 * 1.5 * (q.w / q.leaves.length) + .12), at = (a, b) => ({ x: q.x + a * c + b * n, z: q.z - a * n + b * c }), e = at(u, far); this.peeking = { q, was, t: 0, eye: { ...e, y: q.y + 1.52 }, yaw: q.rot + (side > 0 ? 0 : PI) }; this.peeking.back = this.player.yaw; this.player.yaw = this.peeking.yaw; this.player.pitch = 0; this.player.vx = this.player.vz = 0; this.ui.veil(q.locked ? 'keyhole' : 'slit'); this.emit('peek', q); this.scares.peek(q);
+    const u = q.locked ? 0 : q.leaves.length > 1 ? 0 : q.w / 2 - .12, c = cos(q.rot), n = sin(q.rot), far = -side * (q.locked ? .12 : .1 * 1.5 * (q.w / q.leaves.length) + .12), at = (a, b) => ({ x: q.x + a * c + b * n, z: q.z - a * n + b * c }), e = at(u, far); this.peeking = { q, was, t: 0, eye: { ...e, y: q.y + 1.52 }, yaw: q.rot + (side > 0 ? 0 : PI) }; this.peeking.back = this.player.yaw; this.player.yaw = this.peeking.yaw; this.player.pitch = 0; this.player.vx = this.player.vz = 0; this.ui.veil(q.locked ? 'keyhole' : 'slit'); this.emit('peek', q);
   }
   unpeek() { const p = this.peeking; if (!p) return; this.peeking = null; if (!p.q.locked) { p.q.goal = p.was > .06 ? p.was : 0; p.q.speed = .5; } this.ui.veil(''); }
   // 숨거나 엿볼 때는 플레이어 대신 여기서 시점을 움직인다. true를 돌려주면 걷지 않는다

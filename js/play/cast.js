@@ -51,7 +51,7 @@ export class Cast {
     if (!this.enter(k)) { this.miss = (this.miss ?? 0) + 1; if (this.miss > 5) { H[k] *= .6; this.miss = 0; } } else this.miss = 0;
   }
   // 휴대폰에서는 두 마리까지만 메모리에 둔다
-  prepare(k) { const m = this.who[k]; if (m.loading) return; if (this.g.phone) { const old = Object.values(this.who).filter(q => q.ready && !q.live && !q.staged && q.id !== this.g.scares.next); if (old.length > 1) old[0].unload(); } m.load(); }
+  prepare(k) { const m = this.who[k]; if (m.loading) return; if (this.g.phone) { const old = Object.values(this.who).filter(q => q.ready && !q.live && !q.staged); if (old.length > 1) old[0].unload(); } m.load(); }
 
   // 처음 만날 때는 멀리 보이는 곳에, 그 뒤로는 보이지 않는 곳에 자리를 잡고 그 둘레에서 지낸다. 플레이어를 찾아내는 것은 저마다의 눈과 귀다
   enter(k) {

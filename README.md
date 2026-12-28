@@ -37,7 +37,7 @@
 | `js/play/toss.js` | 빈 깡통 줍기와 던지기. 놓인 자리는 `js/data/story.js`의 `CANS` |
 | `js/play/hunters.js` | 래빗, 뭉치, 빙글이, 목화, 여럿이의 행동과 소리 |
 | `js/play/cast.js` | 누가 언제 어디서 나타나는지 (`CAST`에 간격, `ZONES`에 구역), 붙잡혔을 때의 글 (`FATES`) |
-| `js/play/scare.js` | 점프스케어. 언제 나타날지(`SCARE`에 간격과 상황별 확률), 장면 진행, 카메라와 빛, 여운 |
+| `js/play/scare.js` | 몬스터에게 붙잡히는 장면. 돌발로 튀어나오는 점프스케어는 38차에 없앴다. 장면 진행, 카메라와 빛, 여운 |
 | `js/play/lens.js`, `comfort.js` | 점프스케어 동안의 화면 왜곡, 놀람 설정(소리 크기, 흔들림, 번쩍임 줄이기) |
 | `js/play/gallery.js` | '맵 둘러보기'의 토끼 버튼. 몬스터 관찰을 열고, 맵 안에 놓기, 담당 놀이기구로 가기, 놀이기구 장면을 맡는다 |
 | `js/play/studio.js` | 몬스터 관찰 화면: 3D 무대, 1차/4차/비교, 재생, 반복, 속도, 타임라인, 정보, 개별 소리. 이야기와 저장은 건드리지 않는다 |
@@ -132,8 +132,8 @@
 - 아이템 추가: `ITEMS`에 이름과 설명을 넣고 `OBJECTS`나 서랍(`drawers`)에 `item: 'id'`로 놓습니다. 집었을 때 일어날 일은 `then`과 `events.js`의 `item`.
 - 몬스터 난이도: `senses.js`의 `SENSES`. 쉬워지게 하려면 ear, sight, dark, run을 낮추고 notice, spot을 올립니다. 플레이어 발소리 거리는 `NOISE`.
 - 추적을 덜 끈질기게: `SENSES`의 `hold`(한 번 발견한 뒤 놓치지 않는 거리), `lose`(가려진 뒤 뒤쫓는 시간), `grudge`(포기하기까지의 시간)를 줄입니다. 확인: `node tests/monsters.mjs`.
-- 점프스케어 빈도: `scare.js`의 `SCARE`. 드물게 하려면 `gap`을 늘리고 `chance`를 낮춥니다. 새 상황은 `this.burst('이름')`으로 부릅니다.
-- 점프스케어 장면: `js/monsters/*.js`의 `scene`. `path`(얼굴의 자리), `act`(뼈와 얼굴 변형), `cam`(카메라), `beats`(추가 충격). 소리는 `tools/sounds.py`의 `scare_*`이고 파일 앞 0.3초(PRE)가 들이켜는 숨, 그다음이 충격입니다.
+- 주변 물건 놀래키기 빈도: `js/data/haunt.js`의 `HAUNT`. 드물게 하려면 `quiet`과 `loud`를 늘리고 `burst`를 줄입니다. 몬스터 점프스케어는 38차에 없앴습니다.
+- 붙잡히는 장면: `js/monsters/*.js`의 `scene`. `path`(얼굴의 자리), `act`(뼈와 얼굴 변형), `cam`(카메라), `beats`(추가 충격). 소리는 `tools/sounds.py`의 `scare_*`이고 파일 앞 0.3초(PRE)가 들이켜는 숨, 그다음이 충격입니다.
 - 추격 음악: `js/audio/director.js`의 `playHunt`.
 - 별님이의 버릇: `stalker.js`의 `STALKER`. 나타나는 간격은 `events.js`의 `PACE.hunt`.
 - 다른 마스코트가 나타나는 빈도: `cast.js`의 `CAST` (need가 작을수록 자주). 버릇: `hunters.js`.

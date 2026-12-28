@@ -8,7 +8,7 @@ import { HOME } from './realm.js';
 const { sin, cos, PI, atan2, hypot, abs } = Math, rnd = (a, b) => a + Math.random() * (b - a), $ = id => document.getElementById(id);
 const WHO = [['rabbit', '래빗', Rabbit], ['star', '스타페이스', Stalker], ['bear', '곰 뭉치', Bear], ['clown', '광대 빙글이', Clown], ['sheep', '양 목화', Sheep], ['doll', '인형 여럿이', Doll]];
 const STAGE = [['m0', '원래 모습'], ['m1', '1차 손상'], ['m2', '2차 변이'], ['m3', '3차 변이'], ['m4', '최종 폭주']];
-const ACTS = [['idle', '가만히'], ['watch', '알아봄'], ['walk', '걷기'], ['chase', '추격'], ['grab', '붙잡기'], ['jump', '놀래키기'], ['spot', '발견'], ['leave', '퇴장'], ['sound', '소리 듣기'], ['evolve', '변이 장면'], ['free', '풀어놓기'], ['studio', '관찰 화면으로']];
+const ACTS = [['idle', '가만히'], ['watch', '알아봄'], ['walk', '걷기'], ['chase', '추격'], ['grab', '붙잡기'], ['spot', '발견'], ['leave', '퇴장'], ['sound', '소리 듣기'], ['evolve', '변이 장면'], ['free', '풀어놓기'], ['studio', '관찰 화면으로']];
 
 export class Gallery {
   constructor(game) {
@@ -49,11 +49,10 @@ export class Gallery {
   stand(m = this.m) { const g = this.g, e = g.eye; let q; for (const r of [5.5, 4.5, 6.5, 3.5, 3]) { const x = e.x - sin(e.yaw) * r, z = e.z - cos(e.yaw) * r, y = g.world.ground(x, z, g.player.body.y + 1)?.y; if (y === undefined) continue; q = { x, y: y + .05, z }; const b = { ...q }; if (!g.world.resolve(b)) break; } q ??= { ...g.player.body }; m.appear(q, 'show', {}); this.home = q; this.angle = m.yaw; }
   do(id) {
     const m = this.m, g = this.g; if (!m || g.scares.scene) return; this.mark(this.actRow, id); const was = this.wild; this.wild = false; this.label.textContent = ''; g.sound.hunt(0); m.roar?.set(0, .5); if (g.evolve?.on) return; if (id === 'studio') { const w = m.id; this.old(false); this.studio.id = w; return this.toggle(true); } if (id === 'free') return this.free(); if (was) this.stand(); if (id === 'sound') { m.clock = {}; this.listen = 14; return; } this.act = id; this.t = 0; if (m.act === 'leave' || m.mode === 'grab' || !m.live) this.stand(); m.mode = { chase: 'chase', leave: 'leave', spot: 'spot' }[id] ?? 'show'; m.t = 0; if (m.actor) m.actor.dance = m.id === 'clown' && id === 'watch'; if (id === 'spot') g.prowl.alarm(m, true); if (id === 'chase') g.prowl.start(m); m.gaze = null; if (id === 'chase') { m.mute = false; m.roar?.set(.9, .4); }
-    if (id === 'walk' || id === 'chase') m.actor?.spec.change?.(m.actor, false); if (id === 'grab') this.seize(); if (id === 'jump') this.jump(); if (id === 'evolve') this.evolve();
+    if (id === 'walk' || id === 'chase') m.actor?.spec.change?.(m.actor, false); if (id === 'grab') this.seize(); if (id === 'evolve') this.evolve();
   }
   // 정확한 순간에 맞았을 때의 변이 장면을 1차 손상부터 이어서 본다
   evolve() { const g = this.g, m = this.m; if (g.evolve.on) return; this.mutate(1); m.actor.wreck.r = m.actor.wreck.goal; g.mut.force(m.id, 4); this.evo = true; this.old(false); this.open = true; g.evolve.begin(m, { ride: 'gallery' }); }
-  jump() { const g = this.g, m = this.m, P = m.actor.spec.scene; m.vanish(); g.after(rnd(1, 2.6), () => { if (this.m !== m || m.live) return; const R = g.scares.room(5, P.room ?? 1.4); if (!R) { g.ui.say('조금 더 넓은 곳에서 다시 눌러 주세요.'); return this.stand(); } const f = P.from.filter(w => w !== 'front' || R.d > 2); g.scares.play(m, { from: f[Math.floor(Math.random() * f.length)] ?? 'front', dir: R.dir, dist: Math.min(R.d, 4.5), done: () => g.after(4, () => { if (this.m === m && !m.live && !this.wild) { this.stand(); this.do('watch'); } }) }); }); }
   seize() { const g = this.g, m = this.m; g.frozen = true; m.grabs(); g.scares.play(m, { kill: true, dir: atan2(-m.dir[0], -m.dir[1]) }); g.after(m.actor.spec.scene.lead.kill + m.actor.spec.scene.len + .25, () => g.ui.black(1.1, true)); g.after(m.actor.spec.scene.lead.kill + m.actor.spec.scene.len + .8, () => { g.scares.end(); g.frozen = false; g.ui.veil(''); if (this.m === m) { this.stand(); this.do('watch'); } }); }
   update(dt) {
     if (this.g.plunge.demo || this.g.waltz.demo || this.g.meet.demo || this.g.crush.demo || this.g.launch.demo || this.g.rail.demo || this.g.exhibit.demo || this.g.pincer?.demo || this.g.teacup?.demo || this.g.orgel?.demo || this.g.aloft?.demo || this.g.clock?.demo) return;

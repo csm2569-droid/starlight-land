@@ -1,33 +1,23 @@
-// 점프스케어: 언제 나타날지 고르고(감독), 소리와 몸짓과 카메라와 빛을 한 순간에 맞추고(장면), 뒤에 남는 불안을 이어 간다(여운)
+// 붙잡히는 장면: 소리와 몸짓과 카메라와 빛을 한 순간에 맞추고(장면), 뒤에 남는 불안을 이어 간다(여운)
 // 몬스터마다의 얼굴과 몸 변형은 js/monsters/*.js의 scene, 소리는 tools/sounds.py의 scare_*, 설정은 comfort.js
 import * as D from '../data/park.js';
 import { inBuilding } from '../world/layout.js';
-import { clear, facing } from './sight.js';
 import { comfort } from './comfort.js';
 import { clamp, ease, mix } from '../monsters/rig.js';
-import { ZONES } from './cast.js';
 import { frenzy } from './apex.js';
 
 const { hypot, sin, cos, atan2, abs, min, max, exp, PI } = Math, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], wrap = a => atan2(sin(a), cos(a));
 const PRE = .3;          // 소리 파일 앞의 빨려 드는 숨. 정확히 이만큼 뒤에 충격이 있다 (tools/sounds.py의 PRE)
-export const SCARE = {
-  first: 100,            // 정문이 닫힌 뒤 첫 점프스케어까지의 최소 시간(초)
-  gap: [110, 200],       // 한 번 놀란 뒤 다음까지의 최소 시간(초). 이야기가 진행될수록 줄어든다
-  ripe: 80,              // 최소 시간이 지난 뒤 확률이 다 차오르기까지(초)
-  chance: { door: .38, item: .55, turn: .6, corridor: .6, camp: .8, inspect: .38, escaped: .6, peek: .35 }, // 다 찼을 때 상황마다의 확률
-  fake: .2,              // 정적만 오고 아무것도 나타나지 않을 확률
-  camp: 70,              // 한자리에 이만큼 머물면 안전하지 않다(초)
-  hold: .6,              // 걸음을 멈추게 하는 시간(초). 고개는 그동안에도 돌릴 수 있다
-};
+export const SCARE = { hold: .6 }; // 스쳐 가는 장면에서 걸음을 멈추게 하는 시간(초)
 const ORDER = ['rabbit', 'star', 'bear', 'clown', 'sheep', 'doll'];
 
 export class Scares {
   constructor(game) {
-    this.g = game; this.scene = null; this.after = null; this.cool = SCARE.first; this.over = 0; this.still = { x: 0, z: 0, t: 0 }; this.jobs = []; this.trauma = 0; this.kick = 0; this.zoom = 0; this.power = 1; this.dusk = 1; this.fx = null; this.log = []; this.time = 0; this.look = { yaw: 0, t: 0 };
+    this.g = game; this.scene = null; this.after = null; this.jobs = []; this.trauma = 0; this.kick = 0; this.zoom = 0; this.power = 1; this.dusk = 1; this.fx = null; this.log = []; this.time = 0;
     if (game.story) { game.state.scares ??= { n: 0, last: null, seen: {} }; this.ring = game.loop('scar', { bus: 'dread', wide: true, solid: false, roll: 0, ref: 1, send: 0, seg: [9, 15], fade: 3 }); }
   }
   get s() { return this.g.state.scares; }
-  get busy() { return !!this.scene || !!this.wait || !!this.g.evolve?.on; }
+  get busy() { return !!this.scene || !!this.g.evolve?.on; }
   get hold() { const S = this.scene; return !!S && !S.kill && S.u > -.06 && S.u < SCARE.hold; }
   who(id) { const g = this.g; return id === 'star' ? g.stalker : g.cast.who[id]; }
 
@@ -95,8 +85,7 @@ export class Scares {
   update(dt) {
     const g = this.g; this.time += dt; for (const j of [...this.jobs]) if (j.at <= this.time) { this.jobs.splice(this.jobs.indexOf(j), 1); if (!g.events?.ending) j.fn(); }
     this.trauma = max(0, this.trauma - dt * (this.trauma > .5 ? 1.1 : .75)); this.kick *= exp(-dt * 9); this.zoom *= exp(-dt * 7); const f = this.fx; if (f) { f.punch *= exp(-dt * 6); f.split *= exp(-dt * 4.2); f.smear *= exp(-dt * 7); f.wave *= exp(-dt * 2.2); if (!this.scene) this.fade = max(0, (this.fade ?? 1) - dt / 7); else this.fade = 1; if (!this.fade) this.fx = null; }
-    if (this.scene) this.run(this.scene, dt); else if (this.g.evolve?.on) this.dusk += (this.g.evolve.dusk - this.dusk) * min(1, dt * (comfort.soft ? 5 : 14)), this.wait && this.waiting(dt); else { this.dusk = min(1, this.dusk + dt * .16); if (this.wait) this.waiting(dt); } if (this.after) this.unrest(dt); g.air.show = this.scene ? this.light : g.evolve?.light ?? null; g.air.gloom = this.gloom = this.dusk * (this.after?.dim ?? 1);
-    if (g.story && !g.frozen) this.direct(dt);
+    if (this.scene) this.run(this.scene, dt); else if (this.g.evolve?.on) this.dusk += (this.g.evolve.dusk - this.dusk) * min(1, dt * (comfort.soft ? 5 : 14)); else this.dusk = min(1, this.dusk + dt * .16); if (this.after) this.unrest(dt); g.air.show = this.scene ? this.light : g.evolve?.light ?? null; g.air.gloom = this.gloom = this.dusk * (this.after?.dim ?? 1);
   }
   // 불은 1초에 세 번보다 빠르게 바뀌지 않는다
   unrest(dt) {
@@ -104,62 +93,6 @@ export class Scares {
     A.dim += ((A.goal ?? 1) - A.dim) * min(1, dt * (comfort.soft ? 2 : 14)); this.power += (A.dim - this.power) * min(1, dt * 9);
   }
 
-  // ── 감독: 상황이 맞을 때만, 뜸을 들인 만큼 ──
-  // 나와 있는 몬스터가 아직 나를 모르고 멀리 있으면 비어 있는 것으로 친다
-  get chased() { const f = this.g.foe; return f.live && !(f.d > 15 && /^(idle|patrol|leave)$/.test(f.mode)); }
-  get free() { const g = this.g; return g.story && !g.mount && !g.echo.scene && !g.echo.eyes && !g.greeter.on && g.flag('gate_shut') && !this.chased && !g.frozen && !g.reading && !g.tapes.length && !g.events.ghosts.length && !g.events.ending && !this.busy && !g.jobs.some(j => j.quiet); }
-  get stage() { const s = this.g.state; return clamp((s.got.length - 2) / 16); }
-  rest(t) { this.cool = max(this.cool, t); this.over = 0; }
-  // 확률을 따져 보고 이번이면 몬스터를 돌려준다
-  roll(kind, { hush = false, from = null } = {}) {
-    if (!this.free || this.cool > 0) return null; const s = this.s, ripe = clamp(.25 + this.over / SCARE.ripe), same = s.last === kind ? .25 : 1; if (Math.random() > SCARE.chance[kind] * ripe * same * (.75 + .5 * this.stage)) return null;
-    const m = this.cast(kind, from); if (!m) return null; if (s.n > 1 && Math.random() < SCARE.fake) { this.fake(kind); return null; } return m;
-  }
-  // 이 자리에 어울리고, 여기서 아직 보지 않은 몬스터
-  cast(kind, from) { const g = this.g, z = g.cast.where(g.player.body), seen = this.s.seen[z] ?? [], fit = ORDER.filter(id => { if (g.debuts?.free(id) === false) return false; const m = this.who(id), P = m?.actor?.spec.scene; return P && !m.live && !m.failed && (!from || P.from.includes(from)); }); if (!fit.length) return null; const score = id => (id === this.next ? 2 : 0) + (ZONES[id]?.includes(z) ? 2 : 0) - (seen.includes(id) ? 3 : 0) - (this.s.who === id ? 3 : 0) + Math.random(); return this.who(fit.sort((a, b) => score(b) - score(a))[0]); }
-  used(kind, m) { const g = this.g, s = this.s, z = g.cast.where(g.player.body); s.n++; s.last = kind; s.who = m.id; s.seen[z] = [...(s.seen[z] ?? []), m.id].slice(-3); this.next = null; this.cool = rnd(...SCARE.gap) * (1.15 - .4 * this.stage); this.over = 0; g.events.rest(24); g.cast.rest(28); g.haunt?.rest(30); g.dirty(); this.log.push('why:' + kind); }
-  // 정적만 온다. 다음번이 더 무섭다
-  fake(kind) { const g = this.g; this.cool = rnd(28, 60); this.over = SCARE.ripe * .5; this.log.push('fake:' + kind); g.sound.engine.duck(.05, 500, 2.4, 4); g.sound.director.hushLeft = 8; this.jobs.push({ at: this.time + 2.1, fn: () => g.shot('after', { ...g.behind(2.2, rnd(-.5, .5)), cut: 6, gain: .6, ref: 2, solid: false }) }); }
-  // 둘레에 빈자리가 있는 쪽. 보고 있는 방향부터 찾는다
-  room(r, need = 1.5) { const g = this.g, e = this.eye(), y0 = g.player.yaw, open = (a, d) => [-.16, .16].every(w => clear(g.world, { x: e.x, y: e.y - .3, z: e.z }, { x: e.x - sin(a + w) * d, y: e.y - .3, z: e.z - cos(a + w) * d }, { end: 1, skip: c => !!g.hidden && c.id === 'play' })); for (const a of [0, .3, -.3, .6, -.6, 1, -1]) if (open(y0 + a, need)) { let d = need; while (d < r && open(y0 + a, d + .5)) d += .5; return { dir: y0 + a, d }; } return null; }
-  // 상황에 맞는 등장: 앞이 트였으면 어둠에서, 좁으면 옆이나 위아래에서
-  burst(kind, ways = ['front', 'side', 'above', 'below'], opt = {}) {
-    const m = this.roll(kind); if (!m) return false; const P = m.actor.spec.scene, R = this.room(5, P.room ?? 1.4); if (!R) return false; const w = ways.filter(w => P.from.includes(w) && (w !== 'front' || R.d > 2)), from = w.length ? pick(w) : 'front'; if (!this.play(m, { from, dir: R.dir, dist: min(R.d, 4.5), ...opt })) return false; this.used(kind, m); return true;
-  }
-
-  direct(dt) {
-    const g = this.g, p = g.player.body, v = hypot(g.player.vx, g.player.vz); if (!g.flag('gate_shut')) return; if (this.cool > 0) this.cool -= dt; else this.over += dt; if (this.cool < 45) this.prepare();
-    const S = this.still; if (hypot(p.x - S.x, p.z - S.z) > 3) { S.x = p.x; S.z = p.z; S.t = 0; S.tried = 0; } else S.t += dt; const Y = this.look, yaw = g.player.yaw; Y.sum = (Y.sum ?? 0) * exp(-dt * 2.2) + wrap(yaw - Y.yaw); Y.yaw = yaw;
-    if (this.pend && (this.pend.t -= dt) <= 0) { const q = this.pend; this.pend = null; q.fn(); } if (!this.free || this.cool > 0) return; if ((this.tick = (this.tick ?? 0) - dt) > 0) return; this.tick = .5; const at = g.sound.at;
-    // 5. 안전하다고 여긴 자리에 오래 머물 때 (숨은 곳도 마찬가지)
-    if ((g.hidden ? g.hidden.t > SCARE.camp * .4 : S.t > SCARE.camp) && !S.tried) { S.tried = 1; S.t = 0; if (this.burst('camp', g.hidden ? ['front', 'below'] : ['above', 'side', 'below'])) return; } if (g.hidden || g.peeking) return;
-    // 4. 어두운 통로를 지날 때: 앞의 어둠에서 달려온다
-    if (((at.dark ?? 0) > .45 || at.kind === 'tunnel') && v > 1.5 && this.gapIn('corridor', 9)) { const R = this.room(11, 5); if (R && abs(wrap(R.dir - yaw)) < .4) { const m = this.roll('corridor', { from: 'front' }); if (m && this.play(m, { from: 'front', dir: R.dir, dist: min(R.d - .5, 10), lead: max(.55, m.actor.spec.scene.lead.pass) })) return this.used('corridor', m); } }
-    // 3. 뒤에 와서 서 있는다. 돌아보는 순간 시작된다
-    if (v > .8 && this.gapIn('turn', 14)) { const m = this.roll('turn', { from: 'front' }); if (m) this.stalk(m, 'turn'); }
-  }
-  gapIn(k, s) { const c = this.tries ??= {}; if (this.time < (c[k] ?? 0)) return false; c[k] = this.time + s; return true; }
-  // 곧 쓸 한 마리를 미리 불러온다
-  prepare() { const g = this.g; if (this.next || this.chased) return; const z = g.cast.where(g.player.body), seen = this.s.seen[z] ?? [], L = ORDER.filter(id => id !== this.s.who && !this.who(id).failed && g.debuts?.free(id) !== false), sc = id => (ZONES[id]?.includes(z) ? 2 : 0) + (this.who(id).ready ? .6 : 0) - (seen.includes(id) ? 2 : 0) + Math.random(); this.next = L.sort((a, b) => sc(b) - sc(a))[0]; if (this.next && this.next !== 'star') g.cast.prepare(this.next); }
-
-  // 등 뒤에 선다. 발소리 하나로 알린다. 돌아보지 않으면 아무 일도 없던 것처럼 사라진다
-  stalk(m, kind) { const g = this.g; this.wait = { m, kind, t: 0, life: rnd(11, 17) }; if (!this.follow(true)) { this.wait = null; return false; } m.staged = true; m.actor.set('watch'); g.shot('step_heavy', { x: m.body.x, y: m.body.y, z: m.body.z, gain: .75, ref: 3, solid: false }); this.jobs.push({ at: this.time + 1.7, fn: () => this.wait?.m === m && g.shot('whisper', { x: m.body.x, y: m.body.y + 1.7, z: m.body.z, gain: .6, ref: 2, rate: .62, length: 2.4, solid: false, fadeOut: .7 }) }); return true; }
-  follow(first) { const g = this.g, W = this.wait, m = W.m, e = this.eye(), y = g.player.body.y; for (const r of [2, 1.7, 2.4]) { const q = g.behind(r), gr = g.world.ground(q.x, q.z, y + .4); if (!gr || abs(gr.y - y) > .7) continue; const b = { x: q.x, y: gr.y + .02, z: q.z }; if (g.world.resolve(b) || !clear(g.world, e, { x: b.x, y: b.y + 1.5, z: b.z })) continue; Object.assign(m.body, b); m.yaw = atan2(e.x - b.x, e.z - b.z); m.actor.place(b.x, b.y, b.z, m.yaw); m.fig.visible = true; return true; } return false; }
-  waiting(dt) {
-    const W = this.wait, g = this.g, m = W.m, b = m.body, e = this.eye(); W.t += dt; const d = hypot(b.x - e.x, b.z - e.z), drop = () => { this.wait = null; m.staged = false; m.fig.visible = m.live; m.body.y = m.live ? b.y : -99; m.mode = 'hidden'; this.cool = rnd(25, 50); }; if (m.live || g.evolve?.on || this.chased || g.frozen || g.hidden || g.events.ending) return drop();
-    m.actor.set('watch'); m.actor.update(dt, { x: b.x, y: b.y, z: b.z, yaw: m.yaw }, { target: e, d, seen: false, light: 0, rain: 1 }); if (facing(e, b.x, b.z, .72)) { const dir = atan2(-(b.x - e.x), -(b.z - e.z)); this.wait = null; m.staged = false; if (this.play(m, { from: 'front', dir, start: true, lead: 0 })) this.used(W.kind, m); else drop(); return; }
-    if (d > 3 || (W.look = (W.look ?? 0) - dt) < 0 && !clear(g.world, e, { x: b.x, y: b.y + 1.5, z: b.z })) { if (!this.follow()) return drop(); } if (W.look < 0) W.look = .3; if (W.t > W.life) { const P = m.actor.spec.scene, R = Math.random() < .6 && this.room(5, P.room ?? 1.4); drop(); if (!R) return; const f = P.from.includes('side') ? 'side' : 'front'; if ((f === 'side' || R.d > 2) && this.play(m, { from: f, dir: R.dir, dist: min(R.d, 4.5) })) this.used(W.kind, m); } // 끝내 돌아보지 않으면 먼저 앞으로 온다
-  }
-
-  // ── 상황마다 부르는 곳 ──
-  // 1. 문을 열었을 때: 문 뒤에 서 있다
-  door(q) { const g = this.g, m = this.roll('door', { from: 'front' }); if (!m) return; const e = this.eye(), [, v] = g.doors.local(q, e), s = v > 0 ? -1 : 1, x = q.x + sin(q.rot) * s * 1.15, z = q.z + cos(q.rot) * s * 1.15, gr = g.world.ground(x, z, q.y + .5); if (!gr || abs(gr.y - q.y) > .6 || g.world.resolve({ x, y: gr.y + .05, z }, c => c.id === 'door')) return; const need = m.actor.spec.scene.room; if (need && q.w < 1.7) return; this.used('door', m); this.after1(.42 / 1.35, () => { const e = this.eye(), dir = atan2(-(x - e.x), -(z - e.z)); this.play(m, { from: 'front', dir, dist: hypot(x - e.x, z - e.z) + .4, lead: min(.25, m.actor.spec.scene.lead.pass) }); }); }
-  after1(t, fn) { this.pend = { t, fn }; }
-  // 2. 물건을 손에 넣은 뒤. 문서를 덮고 한숨 돌릴 때 온다
-  item(then) { this.after1(then ? rnd(7, 10) : rnd(.5, 1.5), () => this.burst('item', ['side', 'below', 'above'])); }
-  // 6. 무언가를 들여다볼 때
-  inspect(kit) { if (!kit || this.pend) return; const low = kit.o.type === 'desk' || kit.o.type === 'toy'; this.after1(rnd(.55, 1.4), () => this.burst('inspect', low ? ['below', 'side'] : ['front', 'side', 'above'])); }
-  peek(q) { const g = this.g; this.after1(rnd(.9, 2), () => { if (!g.peeking) return; const m = this.roll('peek', { from: 'front' }); if (m && this.play(m, { from: 'front', dir: g.peeking.yaw, dist: 2, out: 'back' })) this.used('peek', m); }); }
-  // 7. 따돌렸다고 생각한 순간. 쫓아오던 바로 그 얼굴이다
-  escaped(m) { if (!this.g.flag('gate_shut') || this.g.events.ending) return; const t = rnd(6, 15); this.back = m.id; this.pend = null; this.jobs.push({ at: this.time + t, fn: () => { const f = m.actor?.spec.scene.from; if (!m.actor || m.live || !this.free || Math.random() > SCARE.chance.escaped * (this.cool > 60 && this.s.last === 'escaped' ? .3 : 1)) return; const R = this.room(5, m.actor.spec.scene.room ?? 1.4); if (!R) return; if (Math.random() < .4 && this.stalk(m, 'escaped')) return; if (this.play(m, { from: pick(f.filter(w => w !== 'front' || R.d > 2)) ?? 'front', dir: R.dir, dist: min(R.d, 4.5) })) this.used('escaped', m); } }); }
+  // 다른 사건이 잠시 조용히 해 달라고 부른다. 몬스터의 돌발은 없앴으므로(38차) 할 일이 없다
+  rest() {}
 }
