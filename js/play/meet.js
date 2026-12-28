@@ -111,7 +111,7 @@ export class Meet extends Affair {
   }
   // 바닥에 닿으면 몸을 일으킨다. 두리번거리다가 제 눈으로 찾아낸다. 못 보면 마지막으로 소리가 난 쪽을 살핀다
   notice(dt) {
-    const m = this.m, b = m.body, g = this.g; if (this.t < .05) this.did.clear(); this.drive(0); if (m.mode === 'aboard') { if (this.t > 1.5) { this.loose(m); m.enter('alert', { goal: { ...this.heard }, go2: true, for: 2.6 }); m.home = { ...ringAt(this.a, 6) }; this.free(); m.eyes.sus = 1.2; } return; } if (this.t > 1.9 && !m.tracking && this.sight(m, 40) && m.d < 34 && abs(wrap(m.head - atan2(g.player.body.x - b.x, g.player.body.z - b.z))) < 1.2) m.spotted(true); if (m.tracking || this.t > 9) this.to(CHASE);
+    const m = this.m, b = m.body, g = this.g; if (this.t < .05) this.did.clear(); this.drive(0); if (m.mode === 'aboard') { if (this.t > 1.5) { this.loose(m); m.enter('alert', { goal: { ...this.heard }, go2: true, for: 2.6 }); m.home = { ...ringAt(this.a, 6) }; this.free(); m.eyes.sus = 1.2; } return; } const see = this.t > 1.9 && !m.tracking && this.sight(m, 40) && m.d < 34 && abs(wrap(m.head - atan2(g.player.body.x - b.x, g.player.body.z - b.z))) < 1.2; if ((see || m.tracking || this.t > 9) && g.cine.out(this)) { if (see) m.spotted(true); if (m.tracking || this.t > 9) this.to(CHASE); }
   }
 
   // ── 두뇌가 부른다 (brain.js의 lured, aboard) ──

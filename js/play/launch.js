@@ -141,7 +141,7 @@ export class Launch extends Affair {
   }
   flying() { }
   // 내려앉은 몸을 펴고, 고개만 한 바퀴 돌려 이쪽을 본다. 잠깐의 틈이 달아날 시간이다
-  landed() { const m = this.m; if (this.ph !== 'land') return; this.once('s', 1.35, () => m.sing('clown_fly', { cut: 2, gain: 1, ref: 10, solid: false })); if (this.t > 1.35 && this.t < 2.9) m.act = 'spot'; if (this.t > 3) { this.settle(m); if (!this.demo && this.sight(m, 40)) { m.enter('chase'); m.mem = { ...this.g.player.body, vx: 0, vz: 0 }; m.sees = true; m.lastSaw = m.life; } else if (this.demo) { m.enter('chase'); m.mem = { ...this.g.player.body, vx: 0, vz: 0 }; } else { m.enter('probe', { goal: { ...this.g.player.body, loud: 1 }, there: 0 }); m.eyes.sus = 2; } m.home = { x: 172, y: O.y, z: 24 }; this.to(CHASE); } }
+  landed() { const m = this.m; if (this.ph !== 'land') return; this.once('s', 1.35, () => m.sing('clown_fly', { cut: 2, gain: 1, ref: 10, solid: false })); if (this.t > 1.35 && this.t < 2.9) m.act = 'spot'; if (this.t > 3 && this.g.cine.out(this)) { this.settle(m); if (!this.demo && this.sight(m, 40)) { m.enter('chase'); m.mem = { ...this.g.player.body, vx: 0, vz: 0 }; m.sees = true; m.lastSaw = m.life; } else if (this.demo) { m.enter('chase'); m.mem = { ...this.g.player.body, vx: 0, vz: 0 }; } else { m.enter('probe', { goal: { ...this.g.player.body, loud: 1 }, there: 0 }); m.eyes.sus = 2; } m.home = { x: 172, y: O.y, z: 24 }; this.to(CHASE); } }
 
   // ── 첫 추격 ── 무대의 조명이 바닥을 훑는다. 빛에 들면 그 자리를 알게 된다. 놓치면 대포로 돌아가 다시 날아온다
   chase(dt, d) {
@@ -156,7 +156,7 @@ export class Launch extends Affair {
 
   // 시선을 돕는다: 플레이어가 화면을 움직이지 않을 때만, 천천히. 손을 대면 바로 멈춘다
   guideEyes(dt) {
-    const g = this.g, P = g.player, m = this.m; if (this.demo || comfort.steady || !m || g.hidden) return; if (this.py !== undefined && (abs(wrap(P.yaw - this.py)) > .002 || abs(P.pitch - this.px) > .002)) this.hands2 = g.time + 1.4; if ((this.hands2 ?? 0) < g.time) { const q = this.ph && this.ph !== 'foot' && m.actor ? m.actor.at('head') : { x: m.body.x, y: m.body.y + 1.3, z: m.body.z }, e = g.eye, da = wrap(atan2(-(q.x - e.x), -(q.z - e.z)) - P.yaw), dp = atan2(q.y - e.y, hypot(q.x - e.x, q.z - e.z)) - P.pitch, v = this.i >= FIRED ? 1.5 : .7; if (abs(da) < 2.4) { P.yaw += clamp(da * 1.8 * dt, -v * dt, v * dt); P.pitch = clamp(P.pitch + clamp(dp * 1.8 * dt, -v * dt, v * dt), -1.1, 1.1); } } this.py = P.yaw; this.px = P.pitch;
+    const g = this.g, P = g.player, m = this.m; if (this.demo || comfort.steady || !m || g.hidden || g.cine.locked) return; if (this.py !== undefined && (abs(wrap(P.yaw - this.py)) > .002 || abs(P.pitch - this.px) > .002)) this.hands2 = g.time + 1.4; if ((this.hands2 ?? 0) < g.time) { const q = this.ph && this.ph !== 'foot' && m.actor ? m.actor.at('head') : { x: m.body.x, y: m.body.y + 1.3, z: m.body.z }, e = g.eye, da = wrap(atan2(-(q.x - e.x), -(q.z - e.z)) - P.yaw), dp = atan2(q.y - e.y, hypot(q.x - e.x, q.z - e.z)) - P.pitch, v = this.i >= FIRED ? 1.5 : .7; if (abs(da) < 2.4) { P.yaw += clamp(da * 1.8 * dt, -v * dt, v * dt); P.pitch = clamp(P.pitch + clamp(dp * 1.8 * dt, -v * dt, v * dt), -1.1, 1.1); } } this.py = P.yaw; this.px = P.pitch;
   }
 
   // ── 조명과 무대의 움직임 ──

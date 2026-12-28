@@ -89,7 +89,7 @@ export class Monster {
 
   // ── 매 프레임 ──
   update(dt) {
-    const g = this.g; if (!this.live) { this.fear = max(0, this.fear - dt * .3); return; } if (g.frozen) { if (this.mode !== 'grab') this.pose(dt); this.follow(); return; }
+    const g = this.g; if (!this.live) { this.fear = max(0, this.fear - dt * .3); return; } if (g.cine?.holds(this)) { this.v = this.spin = 0; this.pose(dt); this.follow(); return; } if (g.frozen) { if (this.mode !== 'grab') this.pose(dt); this.follow(); return; }
     this.t += dt; this.pace = 0; this.moved = this.faced = false; if (this.mode === 'chase') this.hunted = 1; const d = this.d; this.sense(dt); this.think(dt, d, g.player.body); if (!this.live || this.mode === 'grab') return; if (!this.moved) this.coast(dt); if (!this.faced) { this.spin *= max(0, 1 - dt * 9); this.yaw = wrap(this.yaw + this.spin * dt); } if (this.glance && (this.glance.t -= dt) <= 0) this.glance = null; this.lash = max(0, this.lash - dt * 1.7);
     const near = max(0, 1 - d / 32); this.fear += (min(1, near * this.heat() * 1.35) - this.fear) * min(1, dt * 1.6); const b = this.body; g.sound.threat(this.fear, { x: b.x, y: b.y + 1.5, z: b.z }, this.id); this.pose(dt); this.murmur?.(dt, d); this.follow();
     if (this.fear > .45) this.every('heart', dt, 1.15 - this.fear * .5, 1.2 - this.fear * .5, () => g.shot('heart', { ...g.ear(), bus: 'dread', gain: .35 + this.fear * .5, rate: .9 + this.fear * .25, send: 0 }), 0);

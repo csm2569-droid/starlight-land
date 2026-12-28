@@ -195,7 +195,7 @@ export class Clock extends Affair {
   changing(dt, m) { this.fluff(dt); if (m.mode === 'evolve' || this.g.evolve.on) return; this.to(MUTATED); }
   // 변이하는 동안의 시계 (evolve.js의 STAGE.clock이 매 프레임 부른다): 추는 아직 흔들리고, 목이 떨어질 때마다 종이 낮게 운다
   storm(E, dt) { const g = this.g, m = E.m; if (E.kickNow) { g.rides.dust(m.body.x, m.body.y + .3, m.body.z, .4); if ((this.tollIn ?? 0) < g.time) { this.tollIn = g.time + 2; this.bellK[0] = this.bellK[1] = .5; this.boom('clock_bell', { cut: 0, gain: .22, rate: .7, ref: 12 }); } } }
-  mutated(dt, m) { if (this.t < .4) return; if (!this.demo && m.mode !== 'chase') { if (this.sight(m, 70, 2.2)) m.spotted(true); else { const q = this.g.player.body; if (m.d < 30) { m.enter('probe', { goal: { x: q.x + rnd(-2, 2), y: q.y, z: q.z + rnd(-2, 2), loud: 1 }, there: 0 }); m.eyes.sus = 2; } } } this.to(CHASE); }
+  mutated(dt, m) { if (this.t < .4 || !this.g.cine.out(this)) return; if (!this.demo && m.mode !== 'chase') { if (this.sight(m, 70, 2.2)) m.spotted(true); else { const q = this.g.player.body; if (m.d < 30) { m.enter('probe', { goal: { x: q.x + rnd(-2, 2), y: q.y, z: q.z + rnd(-2, 2), loud: 1 }, there: 0 }); m.eyes.sus = 2; } } } this.to(CHASE); }
   raging(dt, m) { this.fluff(dt); if (m.tracking) this.calm = 0; else this.calm += dt; if (this.music) { const R = m.rg?.st, low = R === 'look' || R === 'wind'; this.music.set(m.tracking ? low ? .3 : .55 : .18, .5); this.music.speed(low ? .84 : 1, .25); } if (this.demo) return; if (m.mode === 'leave' || this.calm > 28 && !m.sees || this.t > TICK.tire && !m.sees || this.t > TICK.tire * 1.6) this.to(DONE); }
 
   // 솜과 실과 단추: 정해진 수만 만들어 두고 돌려 쓴다

@@ -80,7 +80,7 @@ export class Hunter extends Monster {
   // 멀리서 알아보면 곧장 덤비지 않고 거리를 둔 채 따라오기도 한다 (tail). 그때는 발견음도 나지 않는다
   // 발견음과 추격은 같은 순간에 시작한다(pounce). 처음 만났을 때는 소리 없이 바라보다가(spot) 덮치기도 하는데, 그때는 덮치는 순간에 난다
   spotted(now = false) {
-    if (this.tracking || !this.live || this.mode === 'leave' || this.mode === 'hurt' || this.mode === 'held' || this.mode === 'evolve' || this.mode === 'lured' || this.mode === 'aboard') return; const g = this.g, p = g.player.body, d = this.d; this.mem = { x: p.x, y: p.y, z: p.z, vx: 0, vz: 0 }; this.lastSaw = this.life; this.eyes.aware = 1.1; this.goal = this.via = null; this.leads = 0;
+    if (this.g.cine?.locked || this.tracking || !this.live || this.mode === 'leave' || this.mode === 'hurt' || this.mode === 'held' || this.mode === 'evolve' || this.mode === 'lured' || this.mode === 'aboard') return; const g = this.g, p = g.player.body, d = this.d; this.mem = { x: p.x, y: p.y, z: p.z, vx: 0, vz: 0 }; this.lastSaw = this.life; this.eyes.aware = 1.1; this.goal = this.via = null; this.leads = 0;
     if (!now && this.mode !== 'tail' && this.mode !== 'search' && d > 17 && this.trick('tail')) { this.lost = 0; this.eyed = 0; return this.enter('tail', { for: rnd(22, 45), gap: rnd(...this.H.gap) * (g.sound.space.building(this.body) ? .6 : 1), nerve2: rnd(...this.H.nerve), looked: 0 }); }
     const again = this.hunts++, brace = max(.4, this.k.spot * (again ? .5 : 1) * (this.stage === 1 ? 1.25 : 1)), cue = g.prowl.fresh(this); this.fixate = !now && !again && d > 9 && this.trick('stare') ? rnd(1.8, 4.5) : 0;
     if (!this.fixate) return this.pounce(brace, again, cue); this.enter('spot', { for: .4, then: [brace * .35, again, cue] });

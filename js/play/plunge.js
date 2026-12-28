@@ -32,7 +32,7 @@ export class Plunge {
   constructor(g) {
     this.g = g; this.i = NORMAL; this.t = 0; this.m = null; this.car = -1; this.doll = null; this.eat = 0; this.demo = null; this.open = [0, 0]; this.want = [0, 0]; this.gate = [0, 0]; this.log = []; this.note = ''; this.noteFor = -1; this.q = new THREE.Quaternion(); this.ax = new THREE.Vector3(); this.dim = g.air.dimmer(e => abs(e.z - 5) < .1 && e.x < -155 && e.x > -212 || abs(e.x + 148) < .1 && abs(e.z + 14) < .1); this.glow = 1; this.build();
   }
-  get state() { return STATES[this.i]; } get on() { return this.i > NORMAL; } get busy() { return this.on; }
+  get S() { return STATES; } get state() { return STATES[this.i]; } get on() { return this.i > NORMAL; } get busy() { return this.on; }
   // 스타페이스가 칸 안에 있어서 조작반이 비상 장치로 바뀐 동안
   get held() { return this.i >= DECOY && this.i <= TRIGGERED; }
   get wheel() { return this.g.rides.by.wheel; }
@@ -210,7 +210,7 @@ export class Plunge {
 
   // ── 9 4차 변이 ── 보이면 곧바로 덤비고, 보이지 않으면 마지막으로 본 곳부터 뒤진다
   sight(m) { const g = this.g, b = m.body, p = g.player.body; return !g.hidden && m.d < 95 && clear(g.world, { x: b.x, y: b.y + 1.9, z: b.z }, { x: p.x, y: p.y + 1.45, z: p.z }, { skip: c => c.id === 'play' || c.type === 'cyl' && c.r < .2 }); }
-  mutated(dt, m) { const g = this.g; if (this.demo && this.t > .5 || this.t > .35 && (this.sight(m) || m.tracking)) { if (!m.tracking || m.mode === 'chase') { const p = g.player.body; m.mem = { x: p.x, y: p.y, z: p.z, vx: g.player.vx, vz: g.player.vz }; m.lastSaw = m.life; m.eyes.aware = 1.1; m.hunts++; m.enter('spot', { for: .7 }); m.fixate = 0; } return this.to(CHASE); } if (this.t < .1) { const q = this.last; m.enter('probe', { goal: { x: q.x, y: q.y, z: q.z, loud: 1 }, there: 0 }); m.eyes.sus = 2; } if (this.t > 90 || OVER.has(m.mode) && this.t > 25) this.reset(); }
+  mutated(dt, m) { const g = this.g; if (this.t > .35 && !g.cine.out(this)) return; if (this.demo && this.t > .5 || this.t > .35 && (this.sight(m) || m.tracking)) { if (!m.tracking || m.mode === 'chase') { const p = g.player.body; m.mem = { x: p.x, y: p.y, z: p.z, vx: g.player.vx, vz: g.player.vz }; m.lastSaw = m.life; m.eyes.aware = 1.1; m.hunts++; m.enter('spot', { for: .7 }); m.fixate = 0; } return this.to(CHASE); } if (this.t < .1) { const q = this.last; m.enter('probe', { goal: { x: q.x, y: q.y, z: q.z, loud: 1 }, there: 0 }); m.eyes.sus = 2; } if (this.t > 90 || OVER.has(m.mode) && this.t > 25) this.reset(); }
   // ── 10 추격 ── 음악은 쫓는 동안만 크고, 놓치면 가라앉는다. 포기하면 사건이 끝난다
   raging(dt, m) { const g = this.g, e = g.ear(); this.music?.at(e.x, e.y, e.z); const hot = m.tracking, seek = !OVER.has(m.mode); this.music?.set(hot ? .8 : seek ? .22 : 0, hot ? .2 : 2.5); if (hot) this.music?.speed(1 + .06 * clamp(1 - m.d / 20), .3); this.quiet = seek ? 0 : this.quiet + dt; if (this.quiet > 3) { if (this.demo) return; this.reset(); } }
 

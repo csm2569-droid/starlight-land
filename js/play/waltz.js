@@ -34,7 +34,7 @@ export class Waltz {
     this.g = g; const s = this.s = g.story ? g.state.waltz ??= {} : {}; s.i ??= READY; s.brk ??= [0, 0, 0]; s.left ??= WALTZ.song; s.got ??= []; this.i = READY; this.t = 0; this.m = null; this.demo = null; this.job = null; this.volt = 0; this.sus = 0; this.song = 0; this.tray = 0; this.log = []; this.note = ''; this.noteFor = -1; this.drawIn = 0; this.fit = [0, 0, 0]; this.fails = 0;
     this.arcs = new Arcs(g.scene, g.phone); this.dim = g.air.dimmer(e => hypot(e.x, e.z) < 15 && e.y > 3); this.glow = 1; this.build(); this.resume();
   }
-  get state() { return STATES[this.i]; } get C() { return this.g.carousel; } get live() { return !this.g.story || this.g.flag('powered'); } get old() { return this.g.act === 'gala'; }
+  get S() { return STATES; } get state() { return STATES[this.i]; } get C() { return this.g.carousel; } get live() { return !this.g.story || this.g.flag('powered'); } get old() { return this.g.act === 'gala'; }
   // 진행 중이라 다른 사건이 끼어들면 안 되는 동안
   get busy() { return this.i >= HEARD && this.i < DONE; } get on() { return this.i >= PLAYING && this.i < DONE; }
   get live2() { return this.s.brk.every(v => v); } get ready() { return !!this.s.belt && this.live2; }
@@ -249,7 +249,7 @@ export class Waltz {
   }
 
   // ── 8 추격 ──
-  mutated(dt, m) { const g = this.g; if (this.demo && this.t > .5 || this.t > .35 && (this.sight(m) || m.tracking)) { if (!m.tracking || m.mode === 'chase') { const p = g.player.body; m.mem = { x: p.x, y: p.y, z: p.z, vx: g.player.vx, vz: g.player.vz }; m.lastSaw = m.life; m.eyes.aware = 1.1; m.hunts++; m.enter('spot', { for: .8 }); m.fixate = 0; } return this.to(CHASE); } if (this.t < .1) { const q = this.last; m.enter('probe', { goal: { x: q.x, y: q.y, z: q.z, loud: 1 }, there: 0 }); m.eyes.sus = 2; } if (this.t > 100 || OVER.has(m.mode) && this.t > 30) { this.to(CHASE); this.to(DONE); } }
+  mutated(dt, m) { const g = this.g; if (this.t > .35 && !g.cine.out(this)) return; if (this.demo && this.t > .5 || this.t > .35 && (this.sight(m) || m.tracking)) { if (!m.tracking || m.mode === 'chase') { const p = g.player.body; m.mem = { x: p.x, y: p.y, z: p.z, vx: g.player.vx, vz: g.player.vz }; m.lastSaw = m.life; m.eyes.aware = 1.1; m.hunts++; m.enter('spot', { for: .8 }); m.fixate = 0; } return this.to(CHASE); } if (this.t < .1) { const q = this.last; m.enter('probe', { goal: { x: q.x, y: q.y, z: q.z, loud: 1 }, there: 0 }); m.eyes.sus = 2; } if (this.t > 100 || OVER.has(m.mode) && this.t > 30) { this.to(CHASE); this.to(DONE); } }
   raging(dt, m) {
     const g = this.g, e = g.ear(), hot = m.tracking, seek = !OVER.has(m.mode); this.power = max(0, (this.power ?? 1) - dt / WALTZ.charge); this.music?.at(e.x, e.y, e.z); this.music?.set(hot ? .62 : seek ? .2 : 0, hot ? .5 : 2.5); if (hot) this.music?.speed(1 + .07 * clamp(1 - m.d / 18), .3); m.skillIn = 9; if (hot && m.d < 11 && !comfort.steady && (this.flickIn = (this.flickIn ?? 1) - dt) < 0) { this.flickIn = rnd(1.4, 3.2); g.flick = max(g.flick ?? 0, .18); }
     if (this.power <= 0 && m.rage) { m.rage = 0; g.mut.tune(m); m.sing('rage_rabbit', { cut: 5, gain: .9, rate: .7, ref: 9, raw: true }); if (m.mode === 'chase') m.enter('leave'); } this.calm = seek ? 0 : this.calm + dt; if (this.calm > 3 && !this.demo) this.to(DONE);

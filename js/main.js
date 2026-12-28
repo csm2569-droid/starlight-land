@@ -86,10 +86,10 @@ async function boot(saved = {}) {
   const layer = u => { map.under = u; $('ground').setAttribute('aria-pressed', !u); $('under').setAttribute('aria-pressed', u); map.draw();
     $('spots').replaceChildren(...D.FACILITIES.filter(f => !!f.under === u).map(f => { const b = document.createElement('button'); b.textContent = f.name; b.setAttribute('aria-current', f.name === place); b.onclick = () => map.go(f); return b; })); };
   const lockLabel = () => { const any = Object.keys(D.LOCKS).some(l => !locks.isSealed(l) && locks.isLocked(l)); $('all').textContent = any ? '잠금 구역 모두 열기' : '잠금 구역 모두 잠그기'; $('all').dataset.lock = any ? '' : '1'; };
-  function showMap(v) { if (!playing || panel || v && game.trial !== null && game.mount || game?.frozen || game?.gallery?.studio.on) return; if (v) game?.stopTape(); mapOpen = v; $('mapPanel').hidden = !v; $('hud').hidden = v; input.setEnabled(!v); $('goalBox').hidden = !game?.story; if (v) { lockLabel(); layer(player.body.y < -4); $('close').focus(); } else canvas.focus(); }
+  function showMap(v) { if (!playing || panel || v && game.trial !== null && game.mount || game?.frozen || v && game?.cine.locked || game?.gallery?.studio.on) return; if (v) game?.stopTape(); mapOpen = v; $('mapPanel').hidden = !v; $('hud').hidden = v; input.setEnabled(!v); $('goalBox').hidden = !game?.story; if (v) { lockLabel(); layer(player.body.y < -4); $('close').focus(); } else canvas.focus(); }
   const press = key => { if (playing && !mapOpen && !panel && !game.gallery?.studio.on) game.press(key); };
   const toggleBright = () => { if (game?.story) return; bright = !bright; $('light').setAttribute('aria-pressed', bright); };
-  const toggleTorch = () => { if (game?.story) { game.toggleTorch(); return; } torch = !torch; $('torch').setAttribute('aria-pressed', torch); };
+  const toggleTorch = () => { if (game?.cine.locked) return; if (game?.story) { game.toggleTorch(); return; } torch = !torch; $('torch').setAttribute('aria-pressed', torch); };
   // CCTV나 옛 사진을 찍는 동안만 밝기를 바꾸고 멀리 있는 것까지 그린다. 돌려주는 함수를 부르면 원래대로 돌아온다
   const daylight = (name, near = null) => {
     const was = mood, T = air.torch.intensity, off = view.items.filter(([m, { center: c }]) => !m.visible && (!near || Math.hypot(c.x - near.x, c.z - near.z) < 70)).map(a => a[0]), hid = [air.rain, air.halo, air.pool, dusk, air.haloB, air.poolB, game.foe?.fig].filter(o => o?.visible), lamps = air.lights.map(l => l.intensity), back = game.culls.filter(c => !c.root.visible && !c.root.userData.off && (!c.when || c.when()) && (!near || Math.hypot(c.x - near.x, c.z - near.z) < 40)).map(c => c.root);
@@ -117,11 +117,13 @@ async function boot(saved = {}) {
   // 챕터 고르기 (play/chapters.js). 놀던 중에 다른 챕터를 고르면 화면을 새로 열고, 첫 화면의 단추로 바로 시작한다
   const chapters = new ChapterPanel({ toggle: v => { if (playing) { v && document.exitPointerLock?.(); pause(v); } }, pick: n => { if (playing) { game.save(); game.over = true; next.set(n); return location.reload(); } chapters.show(false); if (game) return; tryOut(n); } });
   const tryOut = n => { if (n === 'free') return enter(false); if (phone && !stage.full) stage.enterFull(); if (matchMedia('(pointer:fine)').matches) input.lockPointer(); for (const b of ['start', 'fresh', 'free']) $(b).disabled = true; $('start').textContent = '준비하는 중'; sound.engine.start(); setTimeout(() => prepare(true, stateOf(n), $('start'), n).catch(fell), 40); };
-  $('chapterBtn').onclick = () => playing && !panel && !mapOpen && !game.frozen && !game.gallery?.studio.on && !game.gallery?.evo && chapters.show(true);
+  $('chapterBtn').onclick = () => playing && !panel && !mapOpen && !game.frozen && !game.cine.locked && !game.gallery?.studio.on && !game.gallery?.evo && chapters.show(true);
   $('mapBtn').onclick = () => showMap(true); $('close').onclick = () => showMap(false); $('light').onclick = toggleBright; $('torch').onclick = toggleTorch; $('full').onclick = () => stage.toggleFull(); $('full').hidden = !stage.canFull; $('turn').onclick = turn;
   $('ground').onclick = () => layer(false); $('under').onclick = () => layer(true);
   $('all').onclick = () => { $('all').dataset.lock ? locks.reset() : locks.setAll(false); lockLabel(); map.draw(); };
   input.actions = { KeyM: () => showMap(!mapOpen), KeyE: () => chapters.open ? 0 : panel ? game.ui.close() : press('E'), KeyQ: () => press('Q'), KeyG: () => playing && !mapOpen && !panel && game.tosser.toss(), KeyR: () => press('R'), KeyI: () => playing && !mapOpen && game.story && game.ui.toggleBag(), Tab: () => playing && !mapOpen && game.story && game.ui.toggleBag(), KeyF: () => playing && !mapOpen && toggleTorch(), KeyB: () => playing && toggleBright(), KeyV: () => playing && !mapOpen && turn(), Escape: () => chapters.open ? chapters.show(false) : !$('calm').hidden ? calm(false) : panel ? game.ui.close() : mapOpen && showMap(false) };
+  // 시네마틱 동안에는 멈춤 창 닫기와 소리 끄기 말고는 받지 않는다
+  for (const [k, fn] of Object.entries(input.actions)) if (k !== 'Escape') input.actions[k] = () => game?.cine.locked || fn();
   $('light').setAttribute('aria-pressed', bright); $('torch').setAttribute('aria-pressed', torch);
 
   const soundUI = () => { const off = sound.muted || !sound.volume; $('sound').setAttribute('aria-pressed', off); $('sound').setAttribute('aria-label', off ? '소리 켜기' : '소리 끄기'); $('volume').value = off ? 0 : Math.round(sound.volume * 100); };
