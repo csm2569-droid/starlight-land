@@ -90,7 +90,7 @@ export class Hunter extends Monster {
   spot(dt, d) {
     this.act = 'spot'; const q = this.mem, b = this.body, g = this.g; this.face(atan2(q.x - b.x, q.z - b.z), dt); if (this.t < this.for) return; const more = this.t - this.for;
     if (more < this.fixate && this.sees && d > 6.5 && hypot(g.player.vx, g.player.vz) < 5) { this.act = 'watch'; this.fixed = true; return; } // 꼼짝 않고 바라본다. 달아나거나 다가오거나 눈에서 벗어나면 그 순간 덮친다
-    this.pounce(...this.then);
+    const T = this.then ?? [this.k.spot * .2, this.hunts > 1, g.prowl.fresh(this)]; this.then = null; this.pounce(...T); // 사건이 곧바로 spot으로 넣었을 때는 정해 둔 값이 없다
   }
 
   // ── 미행: 거리를 두고 따라온다. 돌아보면 멈춰 서 있고, 너무 다가오면 덮친다 ──

@@ -33,10 +33,10 @@ export class Opening {
   begin() { const g = this.g; if (!this.s.read) { this.s.read = 1; g.after(1.4, () => g.read('invite')); } }
 
   greet() {
-    const g = this.g, s = this.s; s.met = 1; g.greeter.act('watch'); g.shot('tine', { ...HERO, y: 4, cut: 1, gain: .5, ref: 5, solid: false, bus: 'machine' }); g.ui.sub('“어서 와! 또 왔네!”', 3.4); g.after(3.8, () => { if (!this.riding) g.say('또 왔다니. 나는 여기 처음 와 보는데.', 4); }); g.setFlag('greeted');
+    const g = this.g, s = this.s; s.met = 1; g.greeter.act('watch'); g.shot('tine', { ...HERO, y: 4, cut: 1, gain: .5, ref: 5, solid: false, bus: 'machine' }); g.voice.say('fair', 'hello', { must: true }); g.after(3.8, () => { if (!this.riding) g.say('또 왔다니. 나는 여기 처음 와 보는데.', 4); }); g.setFlag('greeted');
   }
   snap() {
-    const g = this.g, s = this.s; if (s.photo) return g.read('selfie'); g.shot('camera', { ...g.ear(), gain: .7, bus: 'machine' }); s.photo = 1; if (!g.state.docs.includes('selfie')) g.state.docs.push('selfie'); g.ui.flash?.(); g.setFlag('selfie'); g.after(.7, () => { g.ui.open('selfie'); }); g.after(1.2, () => g.say('잘 나왔다. 래빗은 아직도 같은 자세로 서 있다.', 4));
+    const g = this.g, s = this.s; if (s.photo) return g.read('selfie'); g.shot('camera', { ...g.ear(), gain: .7, bus: 'machine' }); s.photo = 1; if (!g.state.docs.includes('selfie')) g.state.docs.push('selfie'); g.ui.flash?.(); g.setFlag('selfie'); g.after(.7, () => { g.ui.open('selfie'); }); g.after(1.1, () => g.voice.say('fair', 'photo', { must: true })); g.after(4.2, () => g.say('잘 나왔다. 래빗은 아직도 같은 자세로 서 있다.', 4));
   }
 
   // ── 회전목마. 도는 동안 바깥이 먼저, 마지막에 목마가 썩는다 ──

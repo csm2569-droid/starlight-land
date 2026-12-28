@@ -1,16 +1,16 @@
 // 소리 엔진: 음원 불러오기, 3D 위치 음향(HRTF), 벽 차단, 잔향, 음량 그룹, 소리 눌림(덕킹)
 // 신호 흐름: 음원 → 먹먹함(저역 필터) → 위치(패너) → 그룹 → world(천둥 때 눌림) → 리미터 → 출력
 //                              └→ 잔향(실외 / 실내 두 벌)
-// 몬스터의 발소리(foe), 발견음(alarm), 환경 점프스케어(haunt)는 리미터 대신 앞길(front)로 나간다. 빗소리와 함께 눌리지 않아 훨씬 크게 들린다
+// 몬스터의 발소리(foe), 발견음(alarm), 환경 점프스케어(haunt), 래빗의 말(voice)은 리미터 대신 앞길(front)로 나간다. 빗소리와 함께 눌리지 않아 훨씬 크게 들린다
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // 그룹별 기본 음량. 전체 균형은 여기서 조절하세요
-export const BUSES = { rain: .82, wind: .9, thunder: 1.25, machine: 1, eerie: 1.25, step: .72, foe: 3.4, alarm: 2.6, haunt: 2.4, tune: .9, gala: .8, dread: .6, hunt: .8, scare: 3.4 };
+export const BUSES = { rain: .82, wind: .9, thunder: 1.25, machine: 1, eerie: 1.25, step: .72, foe: 3.4, alarm: 2.6, haunt: 2.4, voice: 2.2, tune: .9, gala: .8, dread: .6, hunt: .8, scare: 3.4 };
 // 설정에서 함께 조절되는 묶음: 음악과 효과음 (play/comfort.js)
-export const GROUPS = { music: ['tune', 'gala', 'hunt'], fx: ['machine', 'eerie', 'step', 'dread'] }; // foe(몬스터의 발소리와 몸짓)와 alarm(발견음), haunt(환경 점프스케어)는 저마다의 음량이 있다
+export const GROUPS = { music: ['tune', 'gala', 'hunt'], fx: ['machine', 'eerie', 'step', 'dread'] }; // foe(몬스터의 발소리와 몸짓)와 alarm(발견음), haunt(환경 점프스케어), voice(래빗의 말)는 저마다의 음량이 있다
 // 잔향 종류: 길이(초), 고음이 사라지는 빠르기, 첫 반사까지의 시간, 벽 반사 수, 특정 음이 울리는 정도
 const ROOMS = {
   outdoor: { t: 3.4, damp: 3.2, pre: .07, taps: 9, spread: .55, tone: 0, wet: .5 },
@@ -30,10 +30,16 @@ export class Engine {
 
   // 1단계: 파일 내려받기 (소리를 켜기 전에 미리 해 둘 수 있다)
   async fetch(base, first = []) {
-    this.index = await (await fetch(new URL('index.json', base))).json(); const names = [...new Set([...first, ...Object.keys(this.index)])].filter(n => n in this.index);
+    this.index = await (await fetch(new URL('index.json', base))).json(); this.base = base; if (this.wish) this.want(this.wish); const names = [...new Set([...first, ...Object.keys(this.index)])].filter(n => n in this.index && !this.index[n].lazy);
     const next = async () => { for (let n; (n = names.shift());) { try { const r = await fetch(new URL(n + '.mp3', base)); if (!r.ok) throw new Error(r.status); this.bytes.set(n, await r.arrayBuffer()); if (this.ctx) await this.decode(n); } catch (e) { this.failed.push(n); console.warn('소리를 읽지 못했습니다', n, e); } } };
     for (const k of Object.keys(ROOMS)) setTimeout(() => this.impulse(k), 0); // 울림은 시작하기 전에 미리 만들어 둔다
     await Promise.all([next(), next(), next()]);
+  }
+  // 그때그때 필요한 것만 풀어 두는 소리(index.json의 lazy). 목록에 없는 것은 메모리에서 내린다
+  want(list) {
+    this.wish = list; if (!this.base) return; const keep = new Set(list); for (const n in this.index) if (this.index[n].lazy && !keep.has(n)) { this.buffers.delete(n); this.bytes.delete(n); }
+    const todo = list.filter(n => this.index[n] && !this.buffers.has(n) && !this.bytes.has(n) && !(this.coming ??= new Set()).has(n)); for (const n of todo) this.coming.add(n);
+    const next = async () => { for (let n; (n = todo.shift());) { try { const r = await fetch(new URL(n + '.mp3', this.base)); if (!r.ok) throw new Error(r.status); const b = await r.arrayBuffer(); if (this.wish.includes(n)) { this.bytes.set(n, b); if (this.ctx) await this.decode(n); } } catch (e) { console.warn('소리를 읽지 못했습니다', n, e); } this.coming.delete(n); } }; next(); next();
   }
   async decode(n) { const raw = this.bytes.get(n); if (!raw) return; this.bytes.delete(n); this.buffers.set(n, await this.ctx.decodeAudioData(raw)); }
 
@@ -45,7 +51,7 @@ export class Engine {
     this.out = g(0); this.limiter = c.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .28 }).forEach(([k, v]) => this.limiter[k].value = v);
     this.lid = c.createWaveShaper(); this.lid.connect(c.destination); this.limitTo(this.top ?? 1);
     this.limiter.connect(this.out).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.frontOut = g(0); this.frontOut.connect(this.lid); this.near = this.front(.55, 1.05); this.steps = g(1); this.steps.connect(this.front(.26, .74)); this.bus = {}; this.busTone = {};
-    for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'rain' || k === 'thunder' ? this.limiter : k === 'foe' ? this.steps : k === 'alarm' || k === 'haunt' ? this.near : k === 'scare' ? this.blast() : this.world); }
+    for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'rain' || k === 'thunder' ? this.limiter : k === 'foe' ? this.steps : k === 'alarm' || k === 'voice' || k === 'haunt' ? this.near : k === 'scare' ? this.blast() : this.world); }
     for (const k in GROUPS) this.groupTo(k, this.group?.[k] ?? 1); for (const k in this.own ?? {}) this.busTo(k, this.own[k]); this.scareTo(this.scare ?? 1); this.send = g(1); this.verbs = new Map(); this.outdoor = this.verb('outdoor'); this.send.connect(this.outdoor.input); this.live = null; this.kinds = Object.keys(ROOMS); this.kinds.forEach((k, i) => setTimeout(() => this.verb(k), 400 + i * 250));
     this.volumeTo(this.volume, 2.5); this.resume();
     (async () => { for (const n of [...this.bytes.keys()]) await this.decode(n).catch(e => { this.failed.push(n); console.warn(n, e); }); })();
@@ -58,7 +64,7 @@ export class Engine {
   volumeTo(v, s = .3) { this.volume = v; if (this.ctx) for (const n of [this.out, this.frontOut]) this.to(n.gain, this.muted ? 0 : v * v, s); if (this.scareOut) this.scareTo(this.scare ?? 1); }
   // 음악이나 효과음 묶음의 음량. 천둥, 비, 바람, 놀라는 소리는 따로 정한다
   groupTo(k, v) { (this.group ??= {})[k] = v; if (this.bus) for (const b of GROUPS[k]) this.to(this.bus[b].gain, BUSES[b] * v * v, .1); }
-  // 한 갈래만의 음량: foe, alarm, haunt
+  // 한 갈래만의 음량: foe, alarm, haunt, voice
   busTo(k, v) { (this.own ??= {})[k] = v; if (this.bus) this.to(this.bus[k].gain, BUSES[k] * v * v, .1); }
   // 최대 음량 제한: 무슨 소리가 겹쳐도 파형이 top을 넘지 않는다. 놀라는 소리도 이 문을 지난다. 1이면 기기가 낼 수 있는 끝까지
   limitTo(top) { this.top = top; if (!this.lid) return; const n = 4097, k = .72, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1), a = Math.abs(x) / top; c[i] = Math.sign(x) * top * (top === 1 || a < k ? Math.min(1, a) : k + (1 - k) * Math.tanh((a - k) / (1 - k))); } this.lid.curve = c; }

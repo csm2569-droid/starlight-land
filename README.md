@@ -158,3 +158,11 @@
 - 문 잠금 해제: `locks.unlock('train')`. 그룹은 castle, train, factory, staff, starlight, arcade, north.
 - 건물에 물건 붙이기: `scene.getObjectByName('haunted_house').add(...)`. 좌표는 맵 전체 기준입니다.
 - 실행 중에는 브라우저 콘솔의 `starlight` 객체로 모든 시스템에 접근할 수 있습니다.
+
+## 래빗의 목소리
+
+- 대사는 `js/data/rabbitlines.js`: 세 상태(`fair` 변하기 전, `warp` 변한 뒤, `wreck` 감전과 4차 변이 뒤)와 상황(배회, 두리번거림, 흔적, 가까움, 숨을 곳, 발견, 추격, 근접, 놓침)별로 적는다. `wreck`에는 다른 상태의 말을 다시 쓰지 않는다 (검사가 막는다).
+- 소리는 AI 음성 합성(Supertonic 3)이다. 대사를 고치면 `python tools/voice.py <모델 폴더> 상태_상황`으로 다시 만든다. 결과는 `sounds/rv_*.mp3`, `index.json`의 조각은 `[시작, 길이, 말이 시작되기까지]`이고 `lazy`는 지금 상태의 것만 풀어 둔다는 뜻이다.
+- 언제 무슨 말을 할지는 `js/play/rabbitvoice.js`가 brain.js의 상태, 거리, 시야로 정한다. 말 사이의 틈은 `GAP`, 크기와 닿는 거리는 `HOW`, 전체 크기는 engine.js의 `BUSES.voice`.
+- 한 번에 한 마디만 한다. 자막은 소리의 시계를 보고 뜨고 사라진다. 설정에 '래빗 목소리'와 '래빗 자막'이 있다. 이미 한 말의 기록은 저장의 `voice`에 남는다.
+- 들어 보기: 맵 둘러보기의 토끼 단추에서 몬스터 정보의 '목소리', 또는 '말하기'. 검사는 `node tests/voice.mjs`.

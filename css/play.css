@@ -20,6 +20,9 @@
 
 #lines{position:absolute;left:50%;bottom:calc(var(--bottom) + 6px);transform:translateX(-50%);width:max-content;max-width:min(52%,680px);text-align:center;pointer-events:none;display:grid;gap:4px}
 #lines p{margin:0;font-size:max(14px,calc(16px*var(--u)));line-height:1.45;word-break:keep-all;text-shadow:0 1px 3px #000,0 0 12px #000,0 0 3px #000}
+#voice{color:#fff;font-size:max(16px,calc(18px*var(--u)))!important}#voice b,.labLine b{color:#ff8fc0;font-weight:700}
+#stage:has(#zooPanel:not([hidden])) #lines{bottom:46%}
+.labLine{min-height:1.5em;margin:4px 0;color:#fff}
 #say{opacity:0;transition:opacity .5s}#say.show{opacity:1}
 #sub{color:#d9e2ea;font-style:italic}#warn{color:#ff9a86;font-family:"Do Hyeon",sans-serif}
 
