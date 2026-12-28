@@ -58,6 +58,9 @@ export class Haunt {
   // 선반 옆을 지나는 순간: 바로 앞이나 막 지나친 자리
   find_drop(w) { return this.props('shelf', 1.1, 4.6, 2, w).find(p => p.left.length > (w ? 0 : 1)); }
   do_drop(p) { return p.shelfGo(); }
+  // 병이 저절로 떨어져 깨진다. 등 뒤의 선반이어도 된다
+  find_bottle(w) { return this.props('shelf', 1.1, 7, PI, w).find(p => p.glass.length); }
+  do_bottle(p) { return p.shelfGo(p.glass.at(-1)); }
   find_frame(w) { return this.props('frame', 1.3, 5.5, 1.5, w).find(p => !p.s.f); }
   do_frame(p) { return p.frameGo(); }
   find_sign(w) { return this.props('sign', 2.2, 9, 1.5, w).find(p => !p.s.f); }
@@ -95,7 +98,7 @@ export class Haunt {
   do_dark({ L }) {
     const g = this.g, len = rnd(1.9, 2.8), near = this.list.filter(p => hypot(p.x - g.eye.x, p.z - g.eye.z) < 11 && abs(p.y - g.player.body.y) < 2.4 && p.kind !== 'sign'), a = g.eye.yaw + rnd(-.8, .8) + (Math.random() < .5 ? PI : 0), far = { x: g.eye.x - sin(a) * 15, y: g.eye.y - .8, z: g.eye.z - cos(a) * 15 }; let stage = 0, shifted = 0;
     for (const s of L) g.presence.shut.push({ s, t: .6, len: .6 + len }); this.sound('switch', { ...g.eye, y: g.eye.y + 1 }, { cut: 2, gain: .8, rate: .7, ref: 3 }); g.sound.engine.duck(.25, 900, len, 1.2);
-    this.jobs.push({ t: 0, fn: t => { const goal = t < len ? (comfort.soft ? .3 : .02) : 1; this.torch = comfort.soft ? this.torch + (goal - this.torch) * .2 : goal; if (!stage && t > .55) { stage = 1; this.sound(any(['in_wall', 'crash_far', 'roll']), far, { cut: floor(Math.random() * 3), gain: .85, ref: 6, solid: true, send: 1 }); } if (stage === 1 && t > len * .55) { stage = 2; for (const p of near.sort(() => Math.random() - .5)) if (shifted < 3 && p.shift()) shifted++; this.shifted = shifted; }
+    this.jobs.push({ t: 0, fn: t => { const goal = t < len ? (comfort.soft ? .3 : .02) : 1; this.torch = comfort.soft ? this.torch + (goal - this.torch) * .2 : goal; if (!stage && t > .55) { stage = 1; const cry = !this.cried && Math.random() < .4; if (cry) this.cryAt = g.time; this.sound(cry ? 'baby_cry' : any(['in_wall', 'crash_far', 'roll']), far, { cut: floor(Math.random() * 3), gain: cry ? 1.1 : .85, ref: 6, solid: true, send: 1 }); } if (stage === 1 && t > len * .55) { stage = 2; for (const p of near.sort(() => Math.random() - .5)) if (shifted < 3 && p.shift()) shifted++; this.shifted = shifted; }
       if (stage === 2 && t >= len) { stage = 3; const l = L.sort((x, y) => hypot(x.x - g.eye.x, x.z - g.eye.z) - hypot(y.x - g.eye.x, y.z - g.eye.z))[0]; this.boom('shortout', l ?? { ...g.eye, y: g.eye.y + 1 }, { cut: floor(Math.random() * 3), gain: l ? .75 : .4, ref: 4 }); if (l) g.rides.sparks(l.x, l.y, l.z, 8); } if (t > len + .4) { this.torch = 1; return false; } return true; } }); return true;
   }
   find_spark(w) { const e = this.g.eye; return this.lamps(w ? 20 : 9).filter(s => (w || facing(e, s.x, s.z, 1.2)) && this.ready(s) && hypot(s.x - e.x, s.z - e.z) > 1.2 && clear(this.g.world, e, s, { end: .9 }))[0]; }
@@ -117,6 +120,21 @@ export class Haunt {
   // 뒤쪽에서 큰 쇳덩이가 부딪힌다. 돌아보면 아무것도 없다
   find_clangBehind() { return { id: 'behind' }; }
   do_clangBehind() { const g = this.g, q = g.behind(rnd(7, 13), rnd(-.5, .5)); this.boom('crash_far', { x: q.x, y: g.player.body.y + 1.4, z: q.z }, { cut: floor(Math.random() * 3), gain: 1.25, ref: 6.5, strong: true, send: 1 }); return true; }
+  // 큰 유리창 하나가 통째로 무너지는 소리. 등 뒤나 옆에서 난다
+  find_glass() { return { id: 'glass' }; }
+  do_glass() { const g = this.g, q = g.behind(rnd(8, 14), rnd(-1.1, 1.1)); this.boom('glass_burst', { x: q.x, y: g.eye.y + rnd(0, 2), z: q.z }, { cut: floor(Math.random() * 3), gain: 2.4, ref: 8, strong: true, vital: true, send: 1 }); return true; }
+  // 아기 울음: 아무것도 없는 어둠 속에서 느닷없이 터진다. 가까이 가거나 그쪽을 똑바로 바라보면 뚝 그친다. 가끔 조금 뒤 더 가까운 곳에서 한 번 더 들린다
+  get cried() { return this.g.time - (this.cryAt ?? -1e9) < HAUNT.cry; }
+  find_cry(w) { return w || !this.cried ? { id: 'cry' } : null; }
+  do_cry() {
+    const g = this.g, inside = g.sound.space.building(g.eye), again = Math.random() < .45; this.cryAt = g.time; let p, s, cut, t0 = 0, seen = 0, step = 0, gap = 0;
+    const begin = (near, soft) => { const q = g.behind(near, rnd(-.9, .9)); p = { x: q.x, y: g.player.body.y + .5, z: q.z }; cut = soft ? 5 + floor(Math.random() * 2) : floor(Math.random() * 5); s = this.boom('baby_cry', p, { cut, gain: soft ? .8 : 1.5, ref: soft ? 4 : 7, strong: !soft, vital: true, send: 1 }); seen = 0; this.cry = { p }; };
+    const hush = k => { if (s?.v && !s.v.dead) g.sound.engine.set(s.v, 0, k); s = null; }; begin(inside ? rnd(5, 8) : rnd(8, 12), false);
+    this.jobs.push({ t: 0, fn: (t, dt) => {
+      if (!this.clear) { hush(.4); return false; } const len = g.sound.engine.index.baby_cry?.cuts[cut][1] ?? 5; seen += facing(g.eye, p.x, p.z, .3) ? dt : 0; const near = hypot(p.x - g.eye.x, p.z - g.eye.z) < 3;
+      if (step === 0 || step === 2) { if (t - t0 < len && !(near && t - t0 > .5) && seen < 1.1) return true; if (t - t0 < len) hush(.06); this.cry = { p, end: near ? 'near' : seen >= 1.1 ? 'seen' : 'end' }; if (step === 2 || !again) return false; step = 1; t0 = t; gap = rnd(2.5, 4.5); return true; }
+      if (t - t0 > gap) { step = 2; t0 = t; begin(3.6, true); } return true; } }); return true;
+  }
   // 벽이나 천장 안쪽: 끌림, 할퀴는 소리, 부딪힘
   find_wall(w) { const g = this.g, b = g.sound.space.building(g.eye); if (!b) return null; const e = g.eye, S = [[abs(e.x - (b.x - b.w / 2)), b.x - b.w / 2, e.z], [abs(e.x - (b.x + b.w / 2)), b.x + b.w / 2, e.z], [abs(e.z - (b.z - b.d / 2)), e.x, b.z - b.d / 2], [abs(e.z - (b.z + b.d / 2)), e.x, b.z + b.d / 2]].sort((a, c) => a[0] - c[0])[0]; const up = S[0] > 6 || Math.random() < .35; return { id: 'wall', x: up ? e.x + rnd(-2, 2) : S[1], y: up ? min(b.y + b.h, e.y + 3.4) : e.y + rnd(-.8, .5), z: up ? e.z + rnd(-2, 2) : S[2] }; }
   do_wall(p) { this.boom('in_wall', p, { cut: floor(Math.random() * 4), gain: 1.1, ref: 3.5 }); return true; }

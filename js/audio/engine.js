@@ -1,13 +1,14 @@
 // 소리 엔진: 음원 불러오기, 3D 위치 음향(HRTF), 벽 차단, 잔향, 음량 그룹, 소리 눌림(덕킹)
 // 신호 흐름: 음원 → 먹먹함(저역 필터) → 위치(패너) → 그룹 → world(천둥 때 눌림) → 리미터 → 출력
 //                              └→ 잔향(실외 / 실내 두 벌)
+// 몬스터의 발소리(foe), 발견음(alarm), 환경 점프스케어(haunt)는 리미터 대신 앞길(front)로 나간다. 빗소리와 함께 눌리지 않아 훨씬 크게 들린다
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // 그룹별 기본 음량. 전체 균형은 여기서 조절하세요
-export const BUSES = { rain: 1.15, wind: .9, thunder: 1.25, machine: 1, eerie: 1.25, step: .72, foe: 1.3, alarm: 1.35, haunt: 1.5, tune: .9, gala: .8, dread: .6, hunt: .8, scare: 3.4 };
+export const BUSES = { rain: .82, wind: .9, thunder: 1.25, machine: 1, eerie: 1.25, step: .72, foe: 3.4, alarm: 2.6, haunt: 2.4, tune: .9, gala: .8, dread: .6, hunt: .8, scare: 3.4 };
 // 설정에서 함께 조절되는 묶음: 음악과 효과음 (play/comfort.js)
 export const GROUPS = { music: ['tune', 'gala', 'hunt'], fx: ['machine', 'eerie', 'step', 'dread'] }; // foe(몬스터의 발소리와 몸짓)와 alarm(발견음), haunt(환경 점프스케어)는 저마다의 음량이 있다
 // 잔향 종류: 길이(초), 고음이 사라지는 빠르기, 첫 반사까지의 시간, 벽 반사 수, 특정 음이 울리는 정도
@@ -43,8 +44,8 @@ export class Engine {
     const c = this.ctx, g = v => { const n = c.createGain(); n.gain.value = v; return n; }, low = f => { const n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.Q.value = .5; return n; };
     this.out = g(0); this.limiter = c.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .28 }).forEach(([k, v]) => this.limiter[k].value = v);
     this.lid = c.createWaveShaper(); this.lid.connect(c.destination); this.limitTo(this.top ?? 1);
-    this.limiter.connect(this.out).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.bus = {}; this.busTone = {};
-    for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'rain' || k === 'thunder' || k === 'alarm' || k === 'haunt' ? this.limiter : k === 'scare' ? this.blast() : this.world); }
+    this.limiter.connect(this.out).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.frontOut = g(0); this.frontOut.connect(this.lid); this.near = this.front(.55, 1.05); this.steps = g(1); this.steps.connect(this.front(.26, .74)); this.bus = {}; this.busTone = {};
+    for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'rain' || k === 'thunder' ? this.limiter : k === 'foe' ? this.steps : k === 'alarm' || k === 'haunt' ? this.near : k === 'scare' ? this.blast() : this.world); }
     for (const k in GROUPS) this.groupTo(k, this.group?.[k] ?? 1); for (const k in this.own ?? {}) this.busTo(k, this.own[k]); this.scareTo(this.scare ?? 1); this.send = g(1); this.verbs = new Map(); this.outdoor = this.verb('outdoor'); this.send.connect(this.outdoor.input); this.live = null; this.kinds = Object.keys(ROOMS); this.kinds.forEach((k, i) => setTimeout(() => this.verb(k), 400 + i * 250));
     this.volumeTo(this.volume, 2.5); this.resume();
     (async () => { for (const n of [...this.bytes.keys()]) await this.decode(n).catch(e => { this.failed.push(n); console.warn(n, e); }); })();
@@ -54,7 +55,7 @@ export class Engine {
   get t() { return this.ctx?.currentTime ?? 0; }
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
   to(param, v, s = .3) { param.setTargetAtTime(v, this.t, Math.max(.005, s / 3)); }
-  volumeTo(v, s = .3) { this.volume = v; if (this.ctx) this.to(this.out.gain, this.muted ? 0 : v * v, s); if (this.scareOut) this.scareTo(this.scare ?? 1); }
+  volumeTo(v, s = .3) { this.volume = v; if (this.ctx) for (const n of [this.out, this.frontOut]) this.to(n.gain, this.muted ? 0 : v * v, s); if (this.scareOut) this.scareTo(this.scare ?? 1); }
   // 음악이나 효과음 묶음의 음량. 천둥, 비, 바람, 놀라는 소리는 따로 정한다
   groupTo(k, v) { (this.group ??= {})[k] = v; if (this.bus) for (const b of GROUPS[k]) this.to(this.bus[b].gain, BUSES[b] * v * v, .1); }
   // 한 갈래만의 음량: foe, alarm, haunt
@@ -67,6 +68,9 @@ export class Engine {
   blast() { const c = this.ctx, e = c.createBiquadFilter(), h = c.createBiquadFilter(), w = c.createWaveShaper(); Object.assign(e, { type: 'peaking' }); e.frequency.value = 2300; e.Q.value = .7; e.gain.value = 5; h.type = 'highpass'; h.frequency.value = 38; w.curve = Float32Array.from({ length: 4097 }, (_, i) => .97 * Math.tanh((i / 2048 - 1) * 4) / Math.tanh(4)); w.oversample = '2x'; const pre = c.createGain(); pre.gain.value = .25; this.scareOut = c.createGain(); this.scareOut.gain.value = 0; h.connect(e).connect(pre).connect(w).connect(this.scareOut).connect(this.lid); return h; }
   // 방향 없이 두 귀에 바로 들리는 스테레오 소리. at = 울리기 시작한 시각(ctx 시간)
   flat(name, { cut = 0, gain = 1, rate = 1, bus = 'scare', delay = 0 } = {}) { const b = this.buffers.get(name), c = this.index[name]?.cuts?.[cut]; if (!this.ready || !b || !c) return null; const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), at = this.t + .01 + delay; src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g).connect(this.bus[bus]); src.start(at, c[0], c[1]); src.onended = () => g.disconnect(); return { src, g, at }; }
+  // 앞길. knee = 여기서부터 눌리기 시작한다, top = 끝. 발소리는 끝을 낮게 두어 아무리 쿵쿵거려도 발견음을 덮지 않는다
+  // 작은 소리는 그대로 두고, 큰 소리만 끝에서 둥글게 눌러 찢어지지 않게 한다. 전체 음량과 최대 음량 제한은 그대로 지난다
+  front(knee, top) { const c = this.ctx, pre = c.createGain(), w = c.createWaveShaper(); pre.gain.value = .25; w.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 4, a = Math.abs(x); return Math.sign(x) * (a < knee ? a : knee + (top - knee) * Math.tanh((a - knee) / (top - knee))); }); w.oversample = '2x'; pre.connect(w).connect(this.frontOut); return pre; }
   mute(m) { this.muted = m; this.volumeTo(this.volume, .4); }
 
   makeVerb(kind) { const c = this.ctx, v = { kind, input: c.createGain(), node: c.createConvolver(), wet: c.createGain() }; v.input.gain.value = kind === 'outdoor' ? 1 : 0; v.wet.gain.value = ROOMS[kind].wet; v.node.buffer = this.impulse(kind); v.input.connect(v.node).connect(v.wet).connect(this.world); return v; }
@@ -91,8 +95,8 @@ export class Engine {
 
   // 천둥처럼 큰 소리 앞뒤로 나머지 소리를 눌렀다가 서서히 되돌린다
   duck(level, tone, hold, back) {
-    if (!this.ctx) return; const t = this.t, g = this.world.gain, f = this.haze.frequency; for (const p of [g, f]) { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t); } }
-    g.setTargetAtTime(level, t, .05); f.setTargetAtTime(tone, t, .06); g.setTargetAtTime(1, t + hold, back / 3); f.setTargetAtTime(15500, t + hold, back / 2.4);
+    if (!this.ctx) return; const t = this.t, g = this.world.gain, n = this.steps.gain, f = this.haze.frequency; for (const p of [g, n, f]) { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t); } }
+    for (const p of [g, n]) { p.setTargetAtTime(level, t, .05); p.setTargetAtTime(1, t + hold, back / 3); } f.setTargetAtTime(tone, t, .06); f.setTargetAtTime(15500, t + hold, back / 2.4);
   }
 
   // 위치가 있는 소리 통로 하나. 만든 뒤 out에 음원을 연결한다

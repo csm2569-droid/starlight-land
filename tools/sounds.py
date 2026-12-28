@@ -1010,11 +1010,22 @@ def _():  # 작은 관절 여럿이 제각각 부딪친다
     for n in (3, 4, 2, 5, 3): t, P = 0, []; [P.append((clip(rate(drop0(load(N[int(q.integers(5))])), q.uniform(.7, 1.7)), .22), t := t + q.uniform(.015, .13), q.uniform(.35, 1))) for _ in range(n)]; out.append(hp(layer(*P), 240)[:, :int((t + .3) * SR)])
     return out
 # 떨어지는 물건. 첫 순간이 가장 크고 날카롭다
+# 유리가 깨지는 실제 녹음 셋(CC BY 3.0)과 유리를 치는 녹음(Kenney, CC0). 휴대폰 스피커에서도 날카롭게 들리도록 3kHz대를 올린다
+SMASH = lambda i, r=1., d=3: sat(eq(lp(hp(rate(drop0(load(f'glass_break_{i}.ogg')), r), 260), 11000), 3200, 6, .8), d)
+KNOCK = lambda i, r=1.: rate(drop0(load(f'impactGlass_heavy_00{i}.ogg')), r)
 @shot('fall_glass', .97)
-def _():  # 액자와 병: 유리가 깨지고 조각이 흩어진다
-    q = np.random.default_rng(5); T = ['glock_loud_C7_01.wav', 'glock_loud_Gs6_01.wav', 'glock_loud_C6_01.wav', 'glass4_D5_Fast_1_Main.wav']; sh = lambda: clip(hp(rate(drop0(load(T[int(q.integers(4))], 0, 1.2)), q.uniform(1.5, 3.4)), 1400), q.uniform(.05, .3), .0006)
-    def one(w): return fade(room(layer((sat(hp(rate(drop0(pick_cut('clang', 2)), 2.1), 700), 4), 0, .9), (crack(.3), 0, .9), (wood('Cajon_hit3_f_rr1.wav', w), 0, .8), (sat(sum_pad([sh() for _ in range(9)]), 3), 0, 1), *[(sh(), .02 + .9 * q.random() ** 2, q.uniform(.15, .6)) for _ in range(34)]), .8, .5)[:, :int(1.9 * SR)], .0006, .8)
-    return [one(w) for w in (.9, .7, 1.05)]
+def _():  # 병과 액자: 바닥을 치는 순간 터지고, 조각이 튀어 흩어진 뒤 하나씩 멎는다
+    q = np.random.default_rng(5); T = ['glock_loud_C7_01.wav', 'glock_loud_Gs6_01.wav', 'glass4_D5_Fast_1_Main.wav']; sh = lambda: clip(hp(rate(drop0(load(T[int(q.integers(3))], 0, 1.2)), q.uniform(1.6, 3.4)), 1500), q.uniform(.05, .22), .0006)
+    def one(a, b, c, r): return fade(room(layer((SMASH(a, r, 5), 0, 1), (SMASH(b, r * .92), .006, .7), (KNOCK((0, 1, 3)[c - 1], .8), 0, .7), (SMASH(c, r * 1.12), .11, .5), (SMASH(3, 1.35 * r), .27, .3), (SMASH(1, 1.6 * r)[:, :int(.3 * SR)], .46, .16), *[(sh(), .1 + 1.1 * q.random() ** 1.6, q.uniform(.05, .17)) for _ in range(16)]), .85, .5)[:, :int(1.9 * SR)], .0006, .8)
+    return [one(1, 2, 3, 1), one(2, 1, 3, .94), one(1, 3, 2, 1.07)]
+@shot('glass_burst', .97)
+def _():  # 어딘가의 큰 유리창이 통째로 무너진다: 터지고, 큰 조각이 떨어져 다시 깨진다
+    def one(r, at): return fade(room(layer((SMASH(1, .72 * r, 6), 0, 1), (SMASH(2, .8 * r, 4), .01, .9), (KNOCK(1, .5), 0, .8), (crack(.35), 0, .4), *[(SMASH(1 + i % 3, r * (.8 + .13 * i)), t, .8 - .11 * i) for i, t in enumerate(at)]), .8, 1.1)[:, :int(2.8 * SR)], .0006, 1.3)
+    return [one(1, (.16, .34, .6, .95, 1.3)), one(.92, (.1, .42, .55, 1.05, 1.5)), one(1.08, (.24, .3, .74, 1.2))]
+@shot('baby_cry', .97)
+def _():  # 아기 울음(ESC-10의 CC0 녹음). 음높이는 바꾸지 않는다. 첫 소리부터 울음이 터진다. 0~4 크게 우는 소리, 5~6 잦아드는 소리
+    def one(f, a, b, d=2.2, wet=.6): return fade(room(sat(eq(clean(hp(load(f + '-20.wav', a, b), 210), 1.3), 1500, 3, .8), d), wet, 1.3), .012, .5)
+    return [one('3-152007-B', .1, 5), one('3-152007-D', .85, 5), one('4-185575-B', 0, 5), one('3-151080-A', .5, 5), one('4-185575-C', .05, 4.4), one('3-151081-B', 1.0, 5, 1.4, .5), one('2-66637-B', .5, 4.6, 1.4, .5)]
 @shot('fall_wood', .97)
 def _():  # 나무 상자와 선반 물건
     return [fade(room(layer(*bounce(lambda i, k=k: clip(layer((wood(('Cajon_hit1_fff_rr1.wav', 'Cajon_hit3_f_rr1.wav')[(i + k) % 2], .72 + .1 * k + .12 * i), 0, 1), (rate(drop0(pick_cut('slam', 1)), .95 + .15 * i), 0, .8 if i < 1 else .2), (hp(crack(.2), 900), 0, .7 if i < 1 else 0), (wood('Claves1_Hit_v3_rr1_Mid.wav', .5 + .1 * i), .004, .5)), .7), g)), .75, .5)[:, :int(1.8 * SR)], .0008, .5) for k, g in enumerate(((.24, .15, .1, .07), (.31, .12, .08, .05, .04), (.2, .2, .11)))]

@@ -10,10 +10,11 @@
 - 철문 삐걱임: Tomlija, CC BY, freesound.org/s/109710
 - 문 삐걱임: coosemek, CC BY, freesound.org/s/460542
 - 양 울음(mobs_sheep.ogg): Blender Foundation, CC BY 3.0, blender.org
+- 유리 깨지는 소리: cmusounddesign (freesound.org/s/71947), Tomlija (freesound.org/s/97669), lsprice (freesound.org/s/88808), CC BY 3.0, Minetest Game에서 가져옴
 - Ethereal voices: oscillator, CC BY, freesound.org/s/14570
 - ESC-10 (ESC-50의 일부): Karol J. Piczak, CC BY 3.0, github.com/karolpiczak/ESC-50
   빗소리 녹음: jongrubbs, nialldoran, MrBoing, laura222, soundman9826, bsyapril88, Mafon2, yzhamua, thammo, reelworldstudio, arseniiv, pheiland, uberhuberman, jakobhandersen, Sam80, inchadney, sagetyrtle, soundmary, j1987, gynation, aumguy, silencyo
-  울음소리 녹음(목화, 여럿이의 목소리, 점프스케어의 비명): k3pp, the_yura, bonehead, PickleJones, winsx87, Julien Matthey, ciccarelli
+  울음소리 녹음(아기 울음, 목화, 여럿이의 목소리, 점프스케어의 비명): k3pp, the_yura, bonehead, PickleJones, winsx87, Julien Matthey, ciccarelli
 
 라이선스 전문: creativecommons.org/licenses/by/3.0, creativecommons.org/licenses/by/4.0
 

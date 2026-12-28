@@ -1,6 +1,6 @@
 // 환경 점프스케어에 쓰는 물건의 자리와, 얼마나 자주 일어나는지
 //   PROPS = [종류, 건물, x, z, 방향(라디안)]. 벽에 바로 붙은 자리이고 방향은 벽에서 방 안쪽을 본다
-//   shelf 벽 선반(물건 셋)   frame 액자   cupboard 빈 철제 캐비닛   tv 오래된 텔레비전   speaker 벽 스피커   windup 태엽 장난감   sign 바깥벽의 양철 간판
+//   shelf 벽 선반(물건 셋과 유리병 하나)   frame 액자   cupboard 빈 철제 캐비닛   tv 오래된 텔레비전   speaker 벽 스피커   windup 태엽 장난감   sign 바깥벽의 양철 간판
 export const HAUNT = {
   first: [12, 22],     // 정문이 닫힌 뒤 첫 사건까지(초)
   quiet: [16, 32],     // 조용한 구간의 길이(초)
@@ -12,10 +12,14 @@ export const HAUNT = {
   debut: .04,          // 정식으로 등장한 몬스터 하나마다 간격이 이 비율만큼 늘어난다. 진짜가 돌아다니기 시작하면 환경은 한발 물러선다
   visit: .08,          // 같은 구역을 다시 찾을 때마다 간격이 이 비율만큼 늘어난다 (세 번까지)
   inspect: .5,         // 물건을 조사하는 순간 돌발 소리가 날 확률
+  cry: 100,            // 아기 울음이 다시 들리기까지(초). 자주 들리면 무뎌진다
   near: 28,            // 몬스터가 이보다 가깝거나(m) 쫓아오는 동안에는 일어나지 않는다
 };
 // 고르는 무게와 세기. loud = 크게 놀라는 사건. 연달아 나오지 않게 고른다
 export const SCENES = {
+  bottle:   { name: '선반에서 떨어져 깨지는 병', w: 2, loud: 1, object: 1 },
+  cry:      { name: '갑자기 들리는 아기 울음', w: 1.7, loud: 1, object: 1 },
+  glass:    { name: '어디선가 깨지는 유리창', w: 1.1, loud: 1 },
   drop:     { name: '선반에서 떨어지는 물건', w: 1.5, loud: 1, object: 1 },
   frame:    { name: '떨어지는 액자', w: 1.2, loud: 1, object: 1 },
   sign:     { name: '떨어지는 간판', w: 1.3, loud: 1, object: 1 },
