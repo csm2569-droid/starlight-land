@@ -36,4 +36,4 @@
 래빗의 목소리 (AI 음성 합성)
 래빗의 모든 대사(rv_*)는 사람이 녹음한 것이 아니라 AI 음성 합성으로 만든 소리입니다. This character's voice is machine generated.
 음성 합성 모델: Supertonic 3, Supertone Inc. (모델 가중치 OpenRAIL-M, 코드 MIT) https://huggingface.co/Supertone/supertonic-3
-실행 도구: sherpa-onnx (Apache-2.0). 합성한 소리의 높이, 속도, 울림을 이 게임에서 다시 다듬었습니다.
+실행 도구: sherpa-onnx (Apache-2.0). 합성한 소리의 높이, 속도, 울림을 이 게임에서 다시 다듬고, 기계음과 위에 적은 톱니, 전기, 스위치 녹음을 섞었습니다.
