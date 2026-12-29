@@ -1,6 +1,7 @@
 """래빗의 목소리를 만듭니다. 대사는 js/data/rabbitlines.js, 결과는 sounds/rv_<상태>_<상황>.mp3 와 index.json.
 
   python tools/voice.py <Supertonic 3 모델 폴더> [상태_상황 ...]
+  python tools/voice.py - joint   관절 소리(rabbit_joint.mp3)만. 게임의 녹음을 다시 엮는다
 
 사람의 녹음이 아니라 음성 합성(Supertone Supertonic 3)입니다. 필요한 것: sherpa-onnx, numpy, scipy, ffmpeg, node.
 세 상태는 서로 다르게 다듬습니다: fair(아이처럼 맑게) / warp(아주 높은 여자, 어긋난 노랫가락, 먼저 말하는 속삭임) / wreck(갈라지는 비명, 어긋난 음의 겹침, 목 긁는 소리). 뒤의 둘에는 고장 난 기계의 말소리와 모터, 톱니, 전기 소리가 섞인다
@@ -10,7 +11,7 @@ import numpy as np
 from scipy import signal
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(HERE, 'sounds'); SR = 44100; SID = 1
-LOUD = {'spot', 'chase', 'close', 'born'}; HUSH = {'near', 'hide', 'scan'}
+LOUD = {'spot', 'chase', 'close', 'born'}; HUSH = {'near', 'hide', 'scan', 'tune'}
 
 
 def lines():
@@ -195,19 +196,153 @@ def wreck(say, t, when, R):
     z = signal.sosfilt(signal.butter(2, 95, 'high', fs=SR, output='sos'), z); return level(fade(z, .008, .09), -10.5 if loud else -14), lead
 
 
+# ── 오르골을 들었을 때 (js/play/rabbitvoice.js의 lull) ──
+# 처음에는 숨이 섞인 조용한 목소리. a에서 b로 갈수록 음이 흔들리고 기계가 드러난다
+def drift(say, t, R, a, b, speed=.78):
+    x = pitch(body(say(t, speed), 1.08), 1.3); n = len(x) * 3; g = np.linspace(a, b, n); w = np.cumsum(R.normal(0, 1, n // 441 + 2)); w -= np.linspace(w[0], w[-1], len(w)); w = np.interp(np.arange(n), np.arange(len(w)) * 441, w / max(np.abs(w).max(), 1e-9)); step = tune(n, R, [0, 0, 2, -3, 5, -5], .3) - 1
+    x = bend(x, np.exp(.13 * w * g ** 1.2) * (1 + step * np.clip(g - .35, 0, 1)) * (1 + .03 * g * np.sin(np.arange(n) / SR * 2 * np.pi * 6.1))); n = len(x); u = np.linspace(a, b, n)
+    h = whisper(x, R)[:n]; h = np.pad(h, (0, n - len(h))); soft = x / rms(x) * .8 + h / rms(h) * .42; m = machine(np.tanh(x / rms(x) * .6) + .4 * np.pad(pitch(x, 2 ** (.9 / 12))[:n], (0, max(0, n - len(pitch(x, 2 ** (.9 / 12))[:n])))) / rms(x), R, .72, R.choice([220, 247, 262]), x)[:n]; k = np.clip(u, 0, 1) ** 1.3; y = soft * np.sqrt(1 - k) + m * np.sqrt(k)
+    if b > .6: y = join(y, .03, servo(R.uniform(.25, .5), R) * .3 * b)
+    return y
+
+
+def tune0(say, t, R): return level(fade(drift(say, t, R, 0, .3, .74), .02, .12), -17), 0
+def tune1(say, t, R):
+    y = drift(say, t, R, .15, .8); y = die(y, .35) if R.random() < .45 else y; return level(fade(y), -15.5), 0
+def tune2(say, t, R):
+    y = drift(say, t, R, .5, 1.15, .86); i = int(R.uniform(.45, .75) * len(y)); c = fade(y[i:i + int(R.uniform(.09, .14) * SR)], .004, .01); y = np.concatenate([y[:i], np.tile(c, int(R.integers(3, 6))), y[i:]]); q = R.random()
+    if q < .5: h = hops(say, R, 5, 1.6, .3); y = join(y, .08, h * .55)
+    return level(fade(y), -13), 0
+
+
+# 뜻을 알 수 없는 중얼거림: 마디의 순서가 섞이고 몇 마디는 거꾸로 나온다
+def mumble(say, t, R):
+    x = pitch(say(t, .95), 1.25); P = parts(x); o = []
+    for i, p in enumerate(P):
+        if R.random() < .4: p = p[::-1]
+        o += [fade(bend(p, np.full(len(p) * 2, 2 ** (R.choice([0, 0, -4, 3, -7]) / 12))), .008, .02), float(R.choice([.03, .06, .12, .3]))]
+        if R.random() < .3: o += [o[-2], .04]
+    y = join(*o[:-1])[:int(6.5 * SR)]; h = whisper(y, R); y, h = fit(y, h); y = .6 * machine(y, R, .5, 196) + .5 * h / rms(h); return level(fade(y, .02, .1), -17.5), 0
+
+
+# 왈츠의 가락(sounds.py의 WALTZ)을 네 마디씩 따라 부른다. 조금씩 모자란 음으로, 뒤로 갈수록 늘어진다
+WALTZ = [(76, 2), (77, 1), (76, 2), (72, 1), (74, 1), (72, 1), (71, 1), (69, 3), (76, 2), (77, 1), (81, 2), (77, 1), (76, 3), (76, 3), (74, 2), (76, 1), (77, 2), (74, 1), (72, 1), (74, 1), (76, 1), (69, 3), (71, 1), (72, 1), (71, 1), (68, 2), (64, 1), (69, 3), (69, 2), (0, 1), (81, 1), (84, 1), (83, 1), (81, 2), (76, 1), (77, 1), (81, 1), (79, 1), (76, 3), (74, 1), (77, 1), (76, 1), (74, 2), (71, 1), (72, 3), (76, 3), (81, 1), (84, 1), (83, 1), (81, 2), (76, 1), (77, 1), (76, 1), (74, 1), (72, 2), (69, 1), (71, 1), (72, 1), (74, 1), (76, 1), (71, 1), (68, 1), (69, 3), (69, 2), (0, 1)]; WB = .37
+def f0(x):
+    y = x[len(x) // 4:len(x) // 4 + 6000]; c = signal.fftconvolve(y, y[::-1])[len(y) - 1:]; a, b = SR // 700, SR // 120; return SR / (a + int(np.argmax(c[a:b])))
+def hum(say, i, R):
+    v = parts(say('라. 라. 라.', .8))[1]; f = f0(v); t = 0; o = np.zeros(int(4.9 * SR))
+    for m, d in WALTZ:
+        if m and i * 12 <= t < i * 12 + 12:
+            u = (t - i * 12) / 12; w = (440 * 2 ** ((m - 69) / 12) * 2 ** ((R.normal(0, .18) - .5 * u * (i % 3 > 0)) / 12)) / f; n = d * WB; q = ff(v, f'rubberband=pitch={w}:tempo={max(.12, len(v) / SR / (n * 1.02)):.4f}:formant=preserved'); k = np.arange(len(q) * 2) / SR; q = fade(bend(q, 1 + .012 * np.sin(2 * np.pi * 5.2 * k) * np.clip(k * 3, 0, 1)), .03, min(.12, n * .3)); a = int((t - i * 12) * WB * SR); q = q[:len(o) - a]; o[a:a + len(q)] += q / rms(q)
+        t += d
+    h = whisper(o, R)[:len(o)]; h = np.pad(h, (0, len(o) - len(h))); y = o + .35 * h / rms(h); y = .65 * y / rms(y) + .4 * robot(y, 220 if i % 2 else 330, R); return level(fade(y, .01, .3), -16.5), 0
+
+
+# 소리의 마디들
+def parts(x):
+    e = np.sqrt(signal.fftconvolve(x ** 2, np.ones(1100) / 1100, 'same').clip(0)); m = signal.find_peaks(e, height=e.max() * .18, distance=int(.07 * SR))[0]; c = [0] + [int(a + np.argmin(e[a:b])) for a, b in zip(m[:-1], m[1:])] + [len(x)]; P = [x[a:b] for a, b in zip(c[:-1], c[1:]) if b - a > 1500]; return P or [x]
+
+
+# ── 감전 ──
+# 찢어지는 비명. sec 길이로 늘이고, 음이 갑자기 치솟고, 떨리고, 전기에 끊긴다. cut = 끝이 뚝 끊긴다
+def scream(say, t, R, sec, cut=False):
+    src = say('아아아아아악!' if '꺄' not in t else '꺄아아아아악!', 1.0, SID); P = parts(src); v = max(P, key=lambda p: rms(p) * len(p) ** .5); f = f0(v); n = int(sec * SR); hold = ff(v, f'rubberband=tempo={max(.03, len(v) / n * .5):.4f}:formant=preserved'); hold = np.tile(hold, int(np.ceil(n * 3.2 / max(1, len(hold)))) + 1) if len(hold) < n * 3.2 else hold
+    k = np.arange(n) / SR; m = max(5, int(sec / .24)); at = np.sort(R.uniform(0, sec, m)); lv = np.array([R.choice([0, 3, 7, 10, -2, 12, 5]) for _ in at]); st = np.zeros(n)
+    for a, l in zip(at, lv): st[int(a * SR):] = l
+    w = np.hanning(int(.035 * SR)); st = np.convolve(np.pad(st, len(w) // 2, 'edge'), w / w.sum(), 'same')[len(w) // 2:][:n]; base = 760 / f * (1 - .5 * np.exp(-k * 26)); tr = 1 + .05 * np.sin(2 * np.pi * np.cumsum(R.uniform(8, 17, n // 4410 + 1).repeat(4410)[:n]) / SR) + .02 * np.interp(np.arange(n), np.arange(0, n + 300, 300), R.normal(0, 1, len(range(0, n + 300, 300))))
+    r = base * 2 ** (st / 12) * tr; x = np.interp(np.cumsum(r) % (len(hold) - 2), np.arange(len(hold)), hold); x /= rms(x); two = np.interp(np.cumsum(r * 2 ** (1.2 / 12)) % (len(hold) - 2), np.arange(len(hold)), hold); low = np.interp(np.cumsum(r * .5) % (len(hold) - 2), np.arange(len(hold)), hold)
+    noise = band(R.normal(0, 1, n), 1800, 7500); x = x + .5 * two / rms(two) + .35 * low / rms(low) + .5 * noise / rms(noise) * (.4 + .6 * np.clip(st / 12, 0, 1))
+    ph = np.cumsum(np.interp(np.arange(n), np.linspace(0, n, 30), R.uniform(45, 120, 30))) / SR; x *= 1 - .5 * (.5 + .5 * np.sign(np.sin(2 * np.pi * ph))) * np.interp(np.arange(n), np.linspace(0, n, 12), R.uniform(0, 1, 12)); x = np.tanh(x * .9)  # 목이 갈라진다
+    x = x / rms(x); s = signal.sawtooth(2 * np.pi * 120 * k) * signal.square(2 * np.pi * 60 * k, .3); hum_ = band(np.tanh(3 * s + .8 * R.normal(0, 1, n)), 1500, 9000); x = x * (1 - .28 * (.5 + .5 * signal.square(2 * np.pi * 60 * k, .4))) + .22 * hum_ / rms(hum_)  # 전기가 목소리를 흔든다
+    for _ in range(int(sec * 1.7)):  # 짧게 끊기거나, 같은 조각에 걸린다
+        a = int(R.uniform(.12, .93) * n); d = int(R.uniform(.03, .08) * SR)
+        if R.random() < .5: x[a:a + d] *= .02
+        else: c = fade(x[a:a + d // 2].copy(), .002, .004); z = np.tile(c, 6)[:max(0, min(len(c) * 6, n - a))]; x[a:a + len(z)] = z
+    e = np.clip(k * 90, 0, 1) * (1 if cut else np.interp(k, [0, sec * .75, sec], [1, .9, .35])); x = x * e; x = signal.sosfilt(signal.butter(2, 480, 'high', fs=SR, output='sos'), x); x += .7 * band(x, 2200, 4200); return level(fade(x, .002, .004 if cut else .05), -7.5, .98), 0
+
+
+def shock(say, t, R): return scream(say, t, R, 3.85, True)
+def burst(say, t, R): return scream(say, t, R, float(R.uniform(.75, 1.2)))
+def last(say, t, R): return scream(say, t, R, 1.62, True)
+
+
+# 마디마다 높이가 제멋대로 뛰는 웃음. 어떤 마디는 거꾸로 나오고, 어떤 때는 숨을 참는다. tight = 마디 사이의 틈
+HA = {}
+def hops(say, R, n, k, back=.25, hold=0., step=(.02, .07), rush=1.0):
+    i = int(R.integers(0, 4)); x = HA.get(i)
+    if x is None: x = HA[i] = say(['히히히히히히!', '하하하하하하!', '<laugh> 하하하하!', '까하하하하!'][i], 1.15)
+    P = parts(pitch(x, k)); o = []
+    for j in range(n):
+        p = P[int(R.integers(0, len(P)))]; p = p[:int(.24 * SR)]; s = R.choice([0, 0, 2, 5, 9, -5, -9, 14]) + R.normal(0, .5); up = np.linspace(0, R.choice([0, 3, -6, 8]), len(p) * 4); q = bend(p, 2 ** ((s + up) / 12))[:int(.3 * SR)]
+        if R.random() < back: q = q[::-1]
+        if len(q) < 900: continue
+        o += [fade(q / rms(q), .004, .02) * R.uniform(.6, 1), float(R.uniform(*step) * rush ** j)]
+        if R.random() < hold: g = band(R.normal(0, 1, int(.3 * SR)), 700, 4500) * np.linspace(0, 1, int(.3 * SR)) ** 2; o += [g / rms(g) * .3, float(R.uniform(.18, .55))]  # 들이쉬고, 참는다
+    return join(*o) if o else P[0] / rms(P[0])
+
+
+# 거꾸로 돌린 여운을 앞뒤에 붙인다
+def rewind(x, R, sec): ir = R.normal(0, 1, int(sec * SR)) * np.exp(-np.arange(int(sec * SR)) / SR * 8); return signal.fftconvolve(x, ir)[::1]
+
+
+def ear(say, t, R):  # 귀 바로 옆: 마르고, 숨이 섞이고, 점점 빨라진다. 끝은 목이 뒤집힌다
+    a = hops(say, R, 3, 1.5, 0, 0, (.1, .22)); b = hops(say, R, 13, 1.85, .3, .06, (.012, .06), .93); y = join(a * .7, float(R.uniform(.12, .25)), b); n = int(3.6 * SR); y = y[:n] if len(y) > n else y
+    if len(y) < 3.2 * SR: y = join(y, .03, hops(say, R, 8, 2.1, .4, 0, (.01, .04)))[:n]
+    h = whisper(y, R)[:len(y)]; h = np.pad(h, (0, len(y) - len(h))); y = y + .35 * h / rms(h); y = .55 * y / rms(y) + .55 * machine(y, R, .55, R.choice([185, 208, 233])); back = y[::-1]; y = y + .16 * back / rms(back) * np.linspace(.2, 1, len(y)); return level(fade(np.tanh(y * .8), .003, .06), -8.5), 0
+
+
+def laugh(say, t, R):
+    y = hops(say, R, int(R.integers(7, 15)), R.uniform(1.55, 2.1), .35, .1, (.012, .09), R.uniform(.9, 1.05))[:int(3.6 * SR)]; y = np.tanh(machine(y, R, .6, R.choice([165, 196, 233, 277])) * .8)
+    if R.random() < .5: s = y[:int(.5 * SR)][::-1]; s = rewind(s, R, .3)[:int(.35 * SR)]; s = s / rms(s) * np.linspace(0, .5, len(s)) ** 1.5; y = join(s, y); lead = len(s) / SR
+    else: lead = 0
+    if R.random() < .4: y = die(y, .4)
+    elif R.random() < .5: y = join(y, .02, servo(R.uniform(.2, .45), R) * .35)
+    return level(fade(y), -11.5), lead
+
+
+def giggle2(say, t, R):  # 숨을 들이마시고 참는데, 웃음이 샌다
+    g = band(R.normal(0, 1, int(.34 * SR)), 600, 4800) * np.linspace(.05, 1, int(.34 * SR)) ** 2; y = join(g / rms(g) * .5, float(R.uniform(.35, .7)), hops(say, R, int(R.integers(3, 6)), 1.35, .15, .35, (.05, .28)) * .8); h = whisper(y, R)[:len(y)]; h = np.pad(h, (0, len(y) - len(h))); return level(fade(.6 * machine(y, R, .35, 208) + .5 * h / rms(h))[:int(5 * SR)], -16), 0
+
+
+def hiss(say, t, R):
+    x = pitch(say(t, .74), 1.35); h = whisper(x, R)[:len(x)]; x, h = fit(x, h); y = .32 * x / rms(x) + h / rms(h); y = .85 * y / rms(y) + .22 * robot(x, 208, R); return level(fade(y, .02, .1), -15.5), 0
+
+
+SPECIAL = {'tune0': tune0, 'tune1': tune1, 'tune2': tune2, 'mumble': mumble, 'shock': shock, 'burst': burst, 'last': last, 'ear': ear, 'laugh': laugh, 'giggle': giggle2, 'hiss': hiss}
+
+
+# ── 관절 소리 ── 목소리가 아니다. 게임에 이미 있는 녹음(목 꺾임, 나무, 톱니, 천)만 자르고 겹친다. 0~5 툭, 6~11 드드득, 12~15 크게 비틀림
+def joints():
+    R = np.random.default_rng(77); seg, marks, at = [np.zeros(2205)], [], .05; N = lambda i, s, r: (lambda x: bend(x, np.full(int(len(x) / r) + 9, r)))(rec(*i, s))
+    put = lambda o, x, t, g: o.__setitem__(slice(int(t * SR), int(t * SR) + len(x[:len(o) - int(t * SR)])), o[int(t * SR):int(t * SR) + len(x[:len(o) - int(t * SR)])] + g * x[:len(o) - int(t * SR)])
+    for i in range(16):
+        big = i > 11; o = np.zeros(int((.5 if i < 6 else .95 if not big else 1.6) * SR)); n = 1 if i < 6 else int(R.integers(4, 9)); t = .01
+        for j in range(n): put(o, N(('neck_crack', int(R.integers(0, 5))), .5, R.uniform(.75, 1.5)), t, R.uniform(.6, 1)); put(o, N((['clown_crack', 'doll_clack', 'volt_step'][int(R.integers(0, 3))], int(R.integers(0, 3))), .3, R.uniform(1, 1.9)), t + .012, .4); t += R.uniform(.035, .13) * (1.5 if big else 1)
+        if big: put(o, N(('neck_crack', 5 + i % 2), 1.5, R.uniform(.7, 1.1)), .05, .8); put(o, N(('rabbit_cloth', i % 5), 1.2, .6), .1, .5)
+        if i > 5 and R.random() < .6: put(o, N(('ratchet', i % 5), .4, R.uniform(.8, 1.4)), R.uniform(0, .3), .35)
+        o = signal.sosfilt(signal.butter(2, 110, 'high', fs=SR, output='sos'), o); o += .5 * band(o, 1800, 5000); o = fade(.9 * np.tanh(o / np.abs(o).max() * 1.8) / np.tanh(1.8), .001, .1); marks.append([round(at, 3), round(len(o) / SR, 3)]); seg += [o, np.zeros(4410)]; at += (len(o) + 4410) / SR
+    return seg, {'cuts': marks}
+
+
+def mp3(name, seg): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '80k', os.path.join(OUT, name + '.mp3')], input=np.concatenate(seg).astype(np.float32).tobytes(), check=True)
+def note(name, v):
+    import fcntl
+    with open('/tmp/voice.lock', 'w') as k: path = os.path.join(OUT, 'index.json'); fcntl.flock(k, fcntl.LOCK_EX); index = json.load(open(path)); index[name] = v; json.dump(index, open(path, 'w'), ensure_ascii=False, separators=(',', ':'))
+
+
 def build(say, state, when, L):
     marks, seg, at = [], [np.zeros(int(.05 * SR))], .05
     for i, l in enumerate(L):
-        R = np.random.default_rng(zlib.crc32(f'{state}{when}{i}'.encode())); x, lead = globals()[state](say, l[1] if isinstance(l, list) else l, when, R); marks.append([round(at, 3), round(len(x) / SR, 3), round(max(0, lead), 3)]); seg += [x, np.zeros(int(.12 * SR))]; at += len(x) / SR + int(.12 * SR) / SR
-    name = f'rv_{state}_{when}'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '80k', os.path.join(OUT, name + '.mp3')], input=np.concatenate(seg).astype(np.float32).tobytes(), check=True)
+        R = np.random.default_rng(zlib.crc32(f'{state}{when}{i}'.encode())); q = l[1] if isinstance(l, list) else l; x, lead = hum(say, i, R) if when == 'hum' else SPECIAL[when](say, q, R) if when in SPECIAL else globals()[state](say, q, when, R); marks.append([round(at, 3), round(len(x) / SR, 3), round(max(0, lead), 3)]); seg += [x, np.zeros(int(.12 * SR))]; at += len(x) / SR + int(.12 * SR) / SR
+    name = f'rv_{state}_{when}'; mp3(name, seg)
     return name, {'cuts': marks, 'lazy': 1}
 
 
 if __name__ == '__main__':
-    say, only = speaker(sys.argv[1]), sys.argv[2:]; path = os.path.join(OUT, 'index.json')
+    if sys.argv[2:] == ['joint']: seg, v = joints(); mp3('rabbit_joint', seg); note('rabbit_joint', v); sys.exit()
+    say, only = speaker(sys.argv[1]), sys.argv[2:]
     for state, W in lines().items():
         for when, L in W.items():
             if only and f'{state}_{when}' not in only and state not in only: continue
-            name, v = build(say, state, when, L); import fcntl
-            with open('/tmp/voice.lock', 'w') as k: fcntl.flock(k, fcntl.LOCK_EX); index = json.load(open(path)); index[name] = v; json.dump(index, open(path, 'w'), ensure_ascii=False, separators=(',', ':'))
+            name, v = build(say, state, when, L); note(name, v)
             print(name, len(L), 'lines', round(sum(c[1] for c in v['cuts']), 1), 's', flush=True)

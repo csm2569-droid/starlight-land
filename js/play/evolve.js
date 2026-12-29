@@ -14,7 +14,7 @@ export const SET = {
   train: { hit: 1.7, tint: 0x6dffa8, from: [-3, 1.2, 1.5] },
   wheel: { hit: 1.6, tint: 0xc4d2ff, from: [2.6, 1.4, 1.6] },
   plunge: { ride: 'wheel', score: 'star_fall', tint: 0xffc9a0, from: [2.2, 2.6, 1.8] }, // 관람차에서 떨어진 스타페이스. 자리와 앞뒤 순서는 plunge.js
-  waltz: { ride: 'carousel', score: 'rabbit_shock', tint: 0x8cc4ff, from: [1.6, 3.2, 1.8] }, // 음악에 이끌려 온 래빗. 자리와 앞뒤 순서는 waltz.js
+  waltz: { ride: 'carousel', score: 'rabbit_shock', len: { stir: 4, dark: 1.2, show: 2.25, gaze: .65 }, tint: 0x8cc4ff, from: [1.6, 3.2, 1.8] }, // 음악에 이끌려 온 래빗. 자리와 앞뒤 순서는 waltz.js
   crush: { ride: 'press', score: 'bear_press', tint: 0xffa860, from: [2.4, 1.2, 2.2] }, // 압착기에 걸린 뭉치. 자리와 앞뒤 순서는 crush.js
   rail: { ride: 'train', score: 'clown_rail', tint: 0x8dffba, from: [2.2, 1.4, 1.8] }, // 유령열차에 들이받혀 무너진 빙글이. 자리와 앞뒤 순서는 rail.js
   pincer: { ride: 'claw', score: 'doll_claw', tint: 0xff9a78, from: [-2.4, 1.3, 2.1] }, // 집게에 해체되어 흩어진 여럿이. 자리와 앞뒤 순서는 pincer.js
@@ -40,7 +40,7 @@ const STAGE = {
   // 떨어진 자리에 쓰러진 채로 시작한다. 몸을 돌려 세우지 않고, 다 일어선 뒤에야 플레이어 쪽을 본다. loose = 움직이면 곧바로 플레이어의 눈으로 돌아온다
   plunge: { loose: 1, begin(E) { Object.assign(E.env, E.at, { score: 'star_fall' }); E.after = '저건 더 이상 탈을 쓴 무언가가 아니다. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.plunge.flicker(E, dt); } },
   // 회전목마 위에 선 채로 감전된다. 번개와 음악, 뒤틀리는 말들은 waltz.js의 storm이 맡는다
-  waltz: { loose: 1, begin(E) { Object.assign(E.env, E.at, { score: 'rabbit_shock' }); E.after = '음악이 멎었다. 래빗이 이쪽을 보고 있다. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.waltz.storm(E, dt); } },
+  waltz: { loose: 1, quiet: 1, begin(E) { Object.assign(E.env, E.at, { score: 'rabbit_shock' }); E.after = '음악이 멎었다. 래빗이 이쪽을 보고 있다. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.waltz.storm(E, dt); } },
   // 압착기 아래에서 변한다. 판과 두 팔, 조명은 crush.js의 storm이 맡는다. 새 몸으로 앞으로 걸어 나온다
   crush: { loose: 1, begin(E) { Object.assign(E.env, E.at, { score: 'bear_press' }); E.after = '압착기가 부서졌다. 그 안에서 일어선 것은 아까의 뭉치가 아니다. 달아나야 한다.'; E.m.looks = true; }, spot: () => null, tick(E, r, dt) { E.g.crush.storm(E, dt); } },
   // 유령열차에 들이받혀 떨어진 그 자리에서, 무너진 자세 그대로 변한다. 김과 불꽃, 등은 rail.js의 storm이 맡는다
@@ -80,9 +80,9 @@ export class Evolve {
 
   // ── 시작 ── mutate.js가 부른다. 기록은 이미 최종 단계로 저장되어 있다. dir = 맞아서 밀려나는 쪽(맵 기준)
   begin(m, { ride, at = {}, kind, dir }) {
-    const g = this.g, K = SET[ride] ?? SET.cannon, P = STAGE[ride] ?? {}, a = m.actor, w = a.wreck, r = g.rides?.by[K.ride ?? ride], A = plan(K.score ?? m.id), len = PHASES.map(p => p === 'hit' ? max(A.len.hit, K.hit ?? 0) : A.len[p] * (K.pace ?? 1)), c0 = cos(m.yaw), n0 = sin(m.yaw), D = dir ?? [-n0, -c0], L = hypot(...D) || 1;
+    const g = this.g, K = SET[ride] ?? SET.cannon, P = STAGE[ride] ?? {}, a = m.actor, w = a.wreck, r = g.rides?.by[K.ride ?? ride], A = plan(K.score ?? m.id), len = PHASES.map(p => p === 'hit' ? max(A.len.hit, K.hit ?? 0) : K.len?.[p] ?? A.len[p] * (K.pace ?? 1)), c0 = cos(m.yaw), n0 = sin(m.yaw), D = dir ?? [-n0, -c0], L = hypot(...D) || 1;
     const E = this.scene = { g, m, a, w, A, K: { ...K, t: len }, P, ride: r, id: ride, kind, at, step: 'hit', i: 0, t: 0, u: 0, age: 0, T: 0, len: len[0], kickNow: 0, kick: 0, n: 0, floor: 0, dusk: .5, yaw0: g.player.yaw, r0: w.r, root: 0, cw: 0 };
-    E.cry = (name, cut, rate, gain = 1, delay = 0) => { const q = m.facePoint(), far = this.far; g.shot(name, { bus: 'alarm', x: q.x, y: q.y, z: q.z, cut, rate: rate * rnd(.97, 1.03), gain: gain * .8, ref: far ? 45 : 11, solid: false, send: .7, delay }); }; E.jolt = k => { g.quake = max(g.quake ?? 0, k); if (k > .8) g.scares.hit(.25 * k); }; E.puff = k => { if (E.car === undefined) g.rides?.dust(m.body.x, m.body.y, m.body.z, k); }; E.hush = (sec = .7) => { E.loop?.set(0, .05); g.sound.engine.duck(.004, 200, sec, .6); }; E.lurch = () => { E.kick = E.kickNow = 1; E.n++; P.lurch?.(E, r); };
+    E.cry = (name, cut, rate, gain = 1, delay = 0) => { const q = m.facePoint(), far = this.far; g.shot(name, { bus: 'alarm', x: q.x, y: q.y, z: q.z, cut, rate: rate * rnd(.97, 1.03), gain: gain * .8, ref: far ? 45 : 11, solid: false, send: .7, delay }); }; E.jolt = k => { g.quake = max(g.quake ?? 0, k); if (k > .8) g.scares.hit(.25 * k); }; E.puff = k => { if (E.car === undefined) g.rides?.dust(m.body.x, m.body.y, m.body.z, k); }; E.say = (when, o) => g.voice?.cry(when, o); E.still = sec => { E.loop?.set(0, .05); g.sound.engine.still(sec, 5); }; E.hush = (sec = .7) => { E.loop?.set(0, .05); g.sound.engine.duck(.004, 200, sec, .6); }; E.lurch = () => { E.kick = E.kickNow = 1; E.n++; P.lurch?.(E, r); };
     m.enter('evolve'); m.air = null; m.act2 = null; m.hurtBy = null; m.dizzy = 0; m.charge = m.stoop = m.cock = m.lash = 0; m.looks = false; m.gaze = null; m.act = 'watch'; m.v = m.spin = 0; m.peer = 0; m.mute = false; for (const s of m.voices) g.sound.engine.set(s.v, 0, .1); m.voices = []; m.hum?.set(0, .2); m.roar?.set(0, .2); g.sound.hunt(0, 0, false, m.id);
     w.limp = w.tremor = w.spark = w.lying = 0; w.flail = 0; w.tip.identity(); w.goal = 4; w.drive = null; a.stop = false; a.stutter = 0; a.slow = 1; E.from = { x: m.body.x, y: m.body.y, z: m.body.z }; const s = P.spot?.(E); if (s) { const q = g.nav.at({ x: s.x, y: m.body.y, z: s.z }, 2); if (q && abs(q.y - m.body.y) < 1.4) E.spot = { x: q.x, y: q.y, z: q.z }; }
     E.env = { dir: [(D[0] * c0 - D[1] * n0) / L, (D[0] * n0 + D[1] * c0) / L], tint: K.tint, root: !P.seat, eye: g.eye }; a.act(E.env); // 하던 동작이 충격으로 끊기고 그대로 이어진다
@@ -101,7 +101,7 @@ export class Evolve {
     if (E.step === 'stir') g.ui.say?.(LINE[m.id], 4);
     if (E.step === 'change') E.P.change?.(E, E.ride);
     if (E.step === 'dark') { E.loop.set(0, .12); g.sound.engine.duck(.004, 200, E.len + .15, .5); }
-    if (E.step === 'show') { g.sound.engine.duck(.1, 700, 2.6, 5); m.looks = true; if (!comfort.gentle) E.cry('slam', 0, .4, 1.5); }
+    if (E.step === 'show') { g.sound.engine.duck(.1, 700, 2.6, 5); m.looks = true; if (!comfort.gentle && !E.P.quiet) E.cry('slam', 0, .4, 1.5); }
   }
 
   // 자리: 놀이기구가 실어 나르거나, 밀려나 굳은 자리. 맞은 뒤에는 비틀거리며 플레이어 쪽으로 돌고, 등장할 때는 제 발로 걸어 나온다

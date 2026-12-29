@@ -50,7 +50,7 @@ export class Engine {
     const c = this.ctx, g = v => { const n = c.createGain(); n.gain.value = v; return n; }, low = f => { const n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.Q.value = .5; return n; };
     this.out = g(0); this.limiter = c.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .28 }).forEach(([k, v]) => this.limiter[k].value = v);
     this.lid = c.createWaveShaper(); this.lid.connect(c.destination); this.limitTo(this.top ?? 1);
-    this.limiter.connect(this.out).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.frontOut = g(0); this.frontOut.connect(this.lid); this.near = this.front(.55, 1.05); this.steps = g(1); this.steps.connect(this.front(.26, .74)); this.bus = {}; this.busTone = {};
+    this.calmOut = g(1); this.calmFront = g(1); this.limiter.connect(this.out).connect(this.calmOut).connect(this.lid); this.world = g(1); this.haze = low(15500); this.world.connect(this.haze).connect(this.limiter); this.frontOut = g(0); this.frontOut.connect(this.calmFront).connect(this.lid); this.near = this.front(.55, 1.05); this.steps = g(1); this.steps.connect(this.front(.26, .74)); this.bus = {}; this.busTone = {};
     for (const [k, v] of Object.entries(BUSES)) { this.bus[k] = g(v); this.busTone[k] = low(15500); this.bus[k].connect(this.busTone[k]).connect(k === 'rain' || k === 'thunder' ? this.limiter : k === 'foe' ? this.steps : k === 'alarm' || k === 'voice' || k === 'haunt' ? this.near : k === 'scare' ? this.blast() : this.world); }
     for (const k in GROUPS) this.groupTo(k, this.group?.[k] ?? 1); for (const k in this.own ?? {}) this.busTo(k, this.own[k]); this.scareTo(this.scare ?? 1); this.send = g(1); this.verbs = new Map(); this.outdoor = this.verb('outdoor'); this.send.connect(this.outdoor.input); this.live = null; this.kinds = Object.keys(ROOMS); this.kinds.forEach((k, i) => setTimeout(() => this.verb(k), 400 + i * 250));
     this.volumeTo(this.volume, 2.5); this.resume();
@@ -103,6 +103,11 @@ export class Engine {
   duck(level, tone, hold, back) {
     if (!this.ctx) return; const t = this.t, g = this.world.gain, n = this.steps.gain, f = this.haze.frequency; for (const p of [g, n, f]) { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t); } }
     for (const p of [g, n]) { p.setTargetAtTime(level, t, .05); p.setTargetAtTime(1, t + hold, back / 3); } f.setTargetAtTime(tone, t, .06); f.setTargetAtTime(15500, t + hold, back / 2.4);
+  }
+
+  // 완전한 정적: 비와 잔향까지 모두 끊는다. 놀라는 소리(scare)의 길만 남는다. sec초 뒤 앞길은 바로, 주변은 back초에 걸쳐 돌아온다
+  still(sec, back = 3) {
+    if (!this.ctx) return; const t = this.t; for (const [n, s] of [[this.calmOut, back], [this.calmFront, .15]]) { const p = n.gain; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(0, t + .07); p.setValueAtTime(0, t + sec); p.linearRampToValueAtTime(1, t + sec + s); }
   }
 
   // 위치가 있는 소리 통로 하나. 만든 뒤 out에 음원을 연결한다

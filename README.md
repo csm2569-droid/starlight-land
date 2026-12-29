@@ -165,4 +165,7 @@
 - 소리는 AI 음성 합성(Supertonic 3)이다. 대사를 고치면 `python tools/voice.py <모델 폴더> 상태_상황`으로 다시 만든다. 결과는 `sounds/rv_*.mp3`, `index.json`의 조각은 `[시작, 길이, 말이 시작되기까지]`이고 `lazy`는 지금 상태의 것만 풀어 둔다는 뜻이다.
 - 언제 무슨 말을 할지는 `js/play/rabbitvoice.js`가 brain.js의 상태, 거리, 시야로 정한다. 말 사이의 틈은 `GAP`, 크기와 닿는 거리는 `HOW`, 전체 크기는 engine.js의 `BUSES.voice`.
 - 한 번에 한 마디만 한다. 자막은 소리의 시계를 보고 뜨고 사라진다. 설정에 '래빗 목소리'와 '래빗 자막'이 있다. 이미 한 말의 기록은 저장의 `voice`에 남는다.
+- 오르골: 회전목마의 왈츠에 불려 가는 동안과, 근처에서 오르골이 울릴 때 `js/play/uncanny.js`의 `Lull`이 래빗을 세우고 고개를 돌린다. 말은 `tune0`(부드럽게)에서 `tune1`, `tune2`(일그러짐)로 간다. `hum`은 왈츠의 구절에 맞춰 부른다.
+- 감전: 비명, 정적, 귀 옆 웃음의 시각은 `js/monsters/morphosis.js`의 `rabbit_shock` `cues`, 정적은 engine.js의 `still`, 화면의 떨림은 waltz.js의 `howl`이 비명의 실제 크기를 따른다. 구간의 길이는 evolve.js `SET.waltz.len`.
+- 감전된 뒤: `uncanny.js`의 `Shiver`가 머리와 가슴의 실제 각도를 보고 꺾인 순간에 관절 소리를 낸다. 귓가의 속삭임도 여기 있다. 간격은 `SHIVER`. 관절 소리는 `python tools/voice.py - joint`로 다시 만든다(합성음이 아니라 이미 있는 녹음을 엮은 것).
 - 들어 보기: 맵 둘러보기의 토끼 단추에서 몬스터 정보의 '목소리', 또는 '말하기'. 검사는 `node tests/voice.mjs`.
