@@ -3,7 +3,7 @@
   python tools/voice.py <Supertonic 3 모델 폴더> [상태_상황 ...]
 
 사람의 녹음이 아니라 음성 합성(Supertone Supertonic 3)입니다. 필요한 것: sherpa-onnx, numpy, scipy, ffmpeg, node.
-세 상태는 서로 다르게 다듬습니다: fair(아이처럼 맑게) / warp(높고 억양이 휘어짐) / wreck(낮은 소리, 높은 소리, 속삭임이 겹치고 끊김)
+세 상태는 서로 다르게 다듬습니다: fair(아이처럼 맑게) / warp(아주 높은 여자, 어긋난 노랫가락, 먼저 말하는 속삭임) / wreck(갈라지는 비명, 어긋난 음의 겹침, 목 긁는 소리)
 """
 import json, os, subprocess, sys, zlib
 import numpy as np
@@ -82,29 +82,73 @@ def fair(say, t, when, R):
     x = signal.sosfilt(signal.butter(2, 140, 'high', fs=SR, output='sos'), x); return level(fade(x), -17), 0
 
 
+# 음높이만 옮긴다. 울림통은 그대로라 아이가 아니라 높은 소리를 내는 어른 여자로 들린다
+def pitch(x, k, tempo=1.0): return ff(x, f'rubberband=pitch={k}:tempo={tempo}:formant=preserved:pitchq=quality')
+
+
+def rms(x): return max(np.sqrt((x ** 2).mean()), 1e-9)
+
+
+# 마지막 홀소리를 늘여 끌고 간다. up = 끝에서의 높이, shake = 떨림
+def drag(x, R, k, up, shake):
+    e = np.sqrt(signal.fftconvolve(x ** 2, np.ones(882) / 882, 'same').clip(0)); on = np.where(e > e.max() * .3)[0]; b = int(on[-1]) - int(.03 * SR); a = max(0, b - int(.17 * SR)); v = ff(x[a:b], f'rubberband=tempo={1 / k}:formant=preserved'); n = len(v)
+    if n < 4000: return x
+    u = np.linspace(0, 1, n); r = 1 + (up - 1) * u ** 1.6 + shake * u * np.sin(np.arange(n) / SR * 2 * np.pi * R.uniform(5.5, 8)); v = bend(v, np.concatenate([r, np.full(n, r[-1])])); v *= np.linspace(1, .25, len(v)); m = int(.025 * SR); h = x[:a + m].copy(); h[-m:] *= np.linspace(1, 0, m); v[:m] *= np.linspace(0, 1, m)
+    o = np.zeros(len(h) + len(v) - m); o[:len(h)] += h; o[len(h) - m:] += v; return o
+
+
+# 노랫가락처럼 마디마다 음이 바뀌는데, 있어야 할 음에서 조금씩 벗어난다
+def tune(n, R, steps, every):
+    k = [R.choice(steps) for _ in range(int(n / SR / every) + 2)]; c = np.repeat(2 ** (np.array(k) / 12), int(every * SR))[:n]; c = np.pad(c, (0, max(0, n - len(c))), 'edge'); w = np.hanning(int(.07 * SR)); w /= w.sum(); return np.convolve(np.pad(c, len(w) // 2, 'edge'), w, 'same')[len(w) // 2:][:n]
+
+
+# 목이 졸린 듯 뚝뚝 끊기는 소리: 고르지 않은 맥박이 목구멍을 울린다
+def croak(sec, R):
+    n = int(sec * SR); p = np.zeros(n); t = 0
+    while t < n: u = t / n; p[int(t)] = R.uniform(.5, 1); t += SR / ((34 - 16 * u) * R.uniform(.72, 1.3))
+    y = sum(g * signal.lfilter(*signal.iirpeak(f, q, fs=SR), p) for f, q, g in [(780, 7, 1), (1350, 9, .8), (2900, 10, .6), (4100, 10, .35)]); br = band(R.normal(0, 1, n), 1500, 7000); y = y / rms(y) + .22 * br / rms(br); return fade(y * np.sin(np.linspace(.25, np.pi, n)) ** .6, .03, .1)
+
+
+LAUGH = {}
+TAIL = lambda t: [q.strip() for q in t.replace('!', '.').replace('?', '.').replace(',', '.').split('.') if q.strip()][-1] + '.'
+def giggle(say, R, k):
+    i = int(R.integers(0, 3)); x = LAUGH.get(i)
+    if x is None: x = LAUGH[i] = say(['<laugh> 히히히히히.', '히히, 히히히, 히히히히!', '<laugh> 하하하하하.'][i], 1.2)
+    x = pitch(x, k, 1.15); n = len(x); return fade(bend(x, np.linspace(1, 1.3, n * 2)), .02, .12)
+
+
+def join(*L):
+    gap = lambda s: np.zeros(int(s * SR)); return np.concatenate([gap(a) if isinstance(a, (int, float)) else a for a in L])
+
+
 def warp(say, t, when, R):
-    loud, hush = when in LOUD, when in HUSH; x = say(t, .74 if not loud else .86); n = int(len(x) / 1.3)
-    r = 1.36 * curve(n * 2, R, .34, .085) * (1 + .018 * np.sin(np.arange(n * 2) / SR * 2 * np.pi * R.uniform(5, 7.5)))
-    x = bend(x, r); m = len(x); tail = int(min(.45 * SR, m * .3)); up = R.choice([1.22, 1.3, .8]); q = np.ones(m * 2); q[m - tail:m] = np.linspace(1, up, tail); q[m:] = up; x = bend(x, q)  # 끝소리가 엉뚱하게 치솟거나 꺼진다
-    d = int(.021 * SR); two = np.concatenate([np.zeros(d), bend(x, curve(len(x) * 2, R, .5, .02) * 1.012)]); x, two = fit(x, two)
-    metal = band(x, 900, 5200) * np.sin(np.arange(len(x)) / SR * 2 * np.pi * 63); y = x + .42 * two + .3 * metal
-    if hush: w = whisper(x, R); y, w = fit(y * .75, w); y = y + w * 1.1 * np.std(x) / max(np.std(w), 1e-9)
-    if loud: y = np.tanh(y / np.std(y) * .42)
-    y = signal.sosfilt(signal.butter(2, 190, 'high', fs=SR, output='sos'), y); return level(fade(y), -12.5 if loud else -16), 0
+    loud, hush = when in LOUD, when in HUSH; x = pitch(body(say(t, .92 if loud else .84), 1.12), 1.55 if loud else 1.45 if not hush else 1.36); n = len(x)
+    c = tune(n * 2, R, [0, 2, 4, -1, 5] if loud else [0, 0, 3, -1, 4, -3], .4) * curve(n * 2, R, .3, .03); x = bend(x, c); x = drag(x, R, 2.2 if loud else 3, 1.35 if loud else R.choice([1.3, .72, 1.5]), .035)
+    two = pitch(x, 2 ** (.7 / 12)); x, two = fit(x, np.concatenate([np.zeros(int(.012 * SR)), two]))  # 반음도 안 되게 어긋난 또 하나의 같은 목소리
+    w = whisper(x, R); y, w = fit(x + .28 * two, w); y = y * (.6 if hush else 1) + w * rms(x) / rms(w) * (.5 if hush else .22); y = y / rms(y)
+    if loud: y = np.tanh(y * .5); y = y / rms(y)
+    q = R.random()
+    if not loud and q < .36: h = giggle(say, R, 1.75); y = join(y, .12, h / rms(h) * (.3 if hush else .45))
+    elif not loud and q < .72: e = whisper(say(TAIL(t), .8), R); y = join(y, .16, e / rms(e) * .5)  # 끝말을 귓가에서 숨소리로 한 번 더 한다
+    y = signal.sosfilt(signal.butter(2, 200, 'high', fs=SR, output='sos'), y); return level(fade(y), -12 if loud else -15.5), 0
 
 
 def wreck(say, t, when, R):
-    loud, hush = when in LOUD, when in HUSH; x = say(t, 1.02 if loud else .82, 1); y = say(t, 1.02 if loud else .82, 5) if not hush else None  # 다른 몸에서 나는 두 번째 목소리
-    r = curve(len(x) * 3, R, .42, .15); x = bend(x, r)  # 속도와 높이가 제멋대로 오르내린다
+    loud, hush = when in LOUD, when in HUSH; x = pitch(say(t, 1.04 if loud else .82), 1.85 if loud else 1.7 if not hush else 1.5); x = bend(x, curve(len(x) * 3, R, .4, .09))
     k = int(R.integers(1, 3)); e = np.abs(signal.hilbert(x)); e = signal.fftconvolve(e, np.ones(1323) / 1323, 'same'); on = [i for i in range(2205, len(x) - 9000, 441) if e[i] < e.max() * .16 and e[i + 1764] > e.max() * .3]
-    for i in sorted(R.permutation(on)[:k] if on else [], reverse=True):  # 말머리가 걸려 되풀이된다
-        i = int(i) + 700; c = fade(x[i:i + int(R.uniform(.055, .1) * SR)], .004, .01); x = np.concatenate([x[:i], np.tile(c, int(R.integers(2, 5))), x[i:]])
-    low, high, w = body(x, .60), body(x, 1.62), whisper(x, R); low, high, w, x = fit(low, high, w, x); s = np.std(x); g = lambda a, v: a * v * s / max(np.std(a), 1e-9)
-    z = g(low, .8) + g(x, .85 if not hush else .5) + g(high, .3) + g(w, .4 if not hush else 1.1)
-    if y is not None: y = body(bend(y, curve(len(y) * 3, R, .5, .1)), .78); y, z = fit(y, z); z = z + g(y, .22)
-    grit = band(z, 300, 4200) * (.5 + .5 * signal.sawtooth(np.arange(len(z)) / SR * 2 * np.pi * R.uniform(27, 38))); z = z + .45 * grit; z = np.tanh(z / np.std(z) * (.75 if loud else .5))
-    head = z[:int(.5 * SR)][::-1]; ir = R.normal(0, 1, int(.4 * SR)) * np.exp(-np.arange(int(.4 * SR)) / SR * 9); s = signal.fftconvolve(head, ir)[:int((.16 if loud else .42) * SR)][::-1]; s = s * np.linspace(0, 1, len(s)) ** 2; s *= .34 * np.std(z) / max(np.std(s), 1e-9)  # 거꾸로 빨려 드는 숨
-    lead = len(s) / SR - .01; z = np.concatenate([s, z]); z = signal.sosfilt(signal.butter(2, 75, 'high', fs=SR, output='sos'), z); return level(fade(z, .008, .09), -11 if loud else -14.5), lead
+    for i in sorted(R.permutation(on)[:k] if on else [], reverse=True): i = int(i) + 700; c = fade(x[i:i + int(R.uniform(.05, .09) * SR)], .004, .01); x = np.concatenate([x[:i], np.tile(c, int(R.integers(2, 5))), x[i:]])  # 말머리가 걸려 되풀이된다
+    x = drag(x, R, 4.2 if loud else 4.6, R.uniform(1.55, 1.95) if loud else R.choice([1.6, .5]), .06)
+    off = pitch(x, 2 ** (1.1 / 12)), pitch(x, 2 ** (6 / 12)), pitch(x, .5); w = whisper(x, R); a, b, low, w, x = fit(*off, w, x); s = rms(x); g = lambda q, v: q * v * s / rms(q); late = lambda q, ms: np.concatenate([np.zeros(int(ms * SR / 1000)), q])[:len(q)]
+    z = x * (.55 if hush else 1) + g(late(a, 9), .4) + g(late(b, 14), .2 if loud else .14) + g(low, .2 if loud else .28) + g(w, .6 if hush else .25)
+    # 갈라지는 비명: 목청이 한 번 걸러 한 번씩만 울린다
+    m = len(z); ph = np.cumsum(np.interp(np.arange(m), np.linspace(0, m, 40), R.uniform(58, 96, 40))) / SR; rough = .5 + .5 * np.sign(np.sin(2 * np.pi * ph)) * np.abs(np.sin(2 * np.pi * ph)) ** .4; u = np.linspace(.35, 1, m); z = z * (1 - (.5 if loud else .4) * u * rough) + .22 * band(z, 1800, 6500) * rough
+    z = np.tanh(z / rms(z) * (.7 if loud else .5)); z = z / rms(z)
+    head = z[:int(.5 * SR)][::-1]; ir = R.normal(0, 1, int(.4 * SR)) * np.exp(-np.arange(int(.4 * SR)) / SR * 9); s = signal.fftconvolve(head, ir)[:int((.14 if loud else .38) * SR)][::-1]; s = s * np.linspace(0, 1, len(s)) ** 2; s *= .4 / rms(s); pre = s
+    if not loud and R.random() < .5: pre = join(croak(R.uniform(.45, .7), R) * .55, s)  # 말하기 전에 목부터 긁힌다
+    lead = len(pre) / SR; z = np.concatenate([pre, z]); q = R.random()
+    if not loud and q < .3: z = join(z, .06, croak(R.uniform(.7, 1.1), R) * .5)
+    elif not loud and q < .6 or loud and q < .25: h = giggle(say, R, 2.1); z = join(z, .05, np.tanh(h / rms(h) * .8) * .6)
+    z = signal.sosfilt(signal.butter(2, 95, 'high', fs=SR, output='sos'), z); return level(fade(z, .008, .09), -10.5 if loud else -14), lead
 
 
 def build(say, state, when, L):
