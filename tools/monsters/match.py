@@ -1,13 +1,13 @@
 """변이 전의 몸과 변이한 몸을 잇는다: 두 모델의 꼭짓점마다 '상대의 몸에서 어디에 해당하는지'를 찾아 모양 파일에 적어 둔다.
 변이할 때 원래 몸은 이 길을 따라 새 몸의 모양으로 휘어지고, 새 몸은 원래 몸의 모양에서 시작해 제 모양으로 펴진다 (js/monsters/model.js의 TURN).
   turn  = 꼭짓점이 옮겨 갈 거리(기준 자세), turnN = 그 자리의 면 방향, was = 그 자리에 있던 원래 몸의 색
-사용: python3 match.py ../../monsters   (split.py로 모양 파일을 만든 다음에 부른다. 여러 번 불러도 같다)"""
+사용: python3 match.py ../../monsters [이름 ...]   (split.py로 모양 파일을 만든 다음에 부른다. 여러 번 불러도 같다)"""
 import json, sys, numpy as np
 from scipy.interpolate import RBFInterpolator
 from scipy.spatial import cKDTree
 from scipy import sparse
 from PIL import Image
-root = sys.argv[1]; A = lambda *v: np.array(v, float)
+root = sys.argv[1]; ONLY = sys.argv[2:]; A = lambda *v: np.array(v, float)
 rx = lambda p, a: np.stack([p[..., 0], p[..., 1] * np.cos(a) - p[..., 2] * np.sin(a), p[..., 1] * np.sin(a) + p[..., 2] * np.cos(a)], -1)
 
 def limbs(P, Q, side):  # 두 몸에서 같은 자리. P = 원래, Q = 변이
@@ -52,8 +52,54 @@ def rabbit():
         G = [(.15,1.02,0),(.19,.58,.035),(.2,.18,-.02),(.2,.1,.06),(.26,.1,.38),(.3,.08,.6)]; L += limbs(G, G, s)
     return L
 
+# ── 뭉치 ── 배의 작은 손이 큰 손으로 자란다. 손은 손끼리, 몸은 몸끼리 따로 짝짓고, 원래 몸에 없던 것(엄지, 가는 팔, 가장자리의 손들)은 배 속에 작게 접혀 있다가 펴진다
+c = A(.055, .68, .9); F0, Fw = A(-.03, 1.6, 1.12), A(-.385, 1.62, .985); ry = lambda p, a: np.stack([p[..., 0] * np.cos(a) + p[..., 2] * np.sin(a), p[..., 1], -p[..., 0] * np.sin(a) + p[..., 2] * np.cos(a)], -1); rz = lambda p, a: np.stack([p[..., 0] * np.cos(a) - p[..., 1] * np.sin(a), p[..., 0] * np.sin(a) + p[..., 1] * np.cos(a), p[..., 2]], -1)
+DG = [[(-.25,.43,1.7),(-.43,.55,1.96),(-.52,.33,2.17),(-.5,.035,2.25)], [(-.15,.465,1.79),(-.22,.66,2.1),(-.27,.43,2.42),(-.23,.035,2.52)], [(-.03,.465,1.8),(.02,.63,2.08),(.05,.39,2.33),(.03,.035,2.4)], [(.09,.43,1.74),(.23,.56,1.97),(.32,.35,2.16),(.36,.035,2.2)]]
+small = lambda i: along([c + A((i - 1.5) * .014, -.05, .01), c + A((i - 1.5) * .019, -.088 - .008 * (i == 1), .022)], 4)  # 원래 손가락
+HB = [('lit1', 'little', (.07, .8, .8)), ('lit2', 'lit1', tuple(c))] + [q for i in range(5) for q in ((f'dig{i}a', 'lit2', tuple(small(i)[0] if i < 4 else c + A(.018, -.02, .005))), (f'dig{i}b', f'dig{i}a', tuple(small(i)[1] if i < 4 else c + A(.024, -.028, .012))))] + [('crest', 'chest', (.3, 2.0, -.42)), ('twin0', 'spine', (.1, .85, .45)), ('twin1', 'twin0', (.13, .82, .5)), ('twin2', 'twin1', (.12, .8, .53)), ('gripL', 'chest', (-.1, .95, .4)), ('gripR', 'chest', (.14, 1.1, .4))]
+def bearBones():  # 원래 모양 파일에 손의 뼈를 더하고, 통짜였던 작은 팔을 마디마다 나눈다
+    f = f'{root}/bear.json'; d = json.load(open(f)); n = [b['name'] for b in d['bones']]
+    if 'lit1' in n: return
+    k = n.index('little')
+    for name, up, at in HB: n.append(name); d['bones'].append({'name': name, 'parent': n.index(up), 'at': [round(float(v), 5) for v in at]})
+    p = np.array(d['attrs']['position']['data']).reshape(-1, 3) * 1e-5; J = np.array(d['attrs']['skinIndex']['data']).reshape(-1, 4); W = np.array(d['attrs']['skinWeight']['data']).reshape(-1, 4); s = np.where(J[:, 0] == k)[0]
+    def seg(q, a, b): a, b = A(*a), A(*b); e = b - a; h = np.clip((q - a) @ e / (e @ e), 0, 1); return np.linalg.norm(q - a - h[:, None] * e, axis=1)
+    L = [(k, (.015, .86, .62), (.07, .8, .8), .04), (n.index('lit1'), (.07, .8, .8), tuple(c), .03), (n.index('lit2'), tuple(c), tuple(c + A(0, -.04, .008)), .03)]
+    for i in range(4): t = small(i); L += [(n.index(f'dig{i}a'), t[0], t[1], .0085), (n.index(f'dig{i}b'), t[1], t[3], .0085)]
+    w = np.stack([1 / np.maximum(1e-3, seg(p[s], a, b) - r + .012) ** 4 for _, a, b, r in L], 1); o = np.argsort(-w, 1)[:, :4]; v = np.take_along_axis(w, o, 1); v = np.rint(v / v.sum(1, keepdims=True) * 255).astype(int); v[:, 0] += 255 - v.sum(1); J[s] = np.array([l[0] for l in L])[o]; W[s] = v
+    d['attrs']['skinIndex']['data'] = J.ravel().tolist(); d['attrs']['skinWeight']['data'] = W.ravel().tolist(); json.dump(d, open(f, 'w'), separators=(',', ':')); print('bear bones', len(n), 'arm vertices', len(s))
+def bear():
+    L = []; cx = lambda y: .02 + .05 * np.sin(y * 5 + 1); half = lambda y: .31 * np.sqrt(max(0, 1 - ((y - .92) / .5) ** 2)); sl = lambda y: .035 * np.sin(y * 9 + 1)
+    for y in np.linspace(.66, 1.38, 7):
+        yw = .92 + (y - 1.02) * 1.3
+        for e in (-1, 1): L.append((A(sl(y) + e * .08, y, .74), A(cx(yw) + e * (half(yw) + .03), yw, .72)))
+    for e in range(5): x = .3 + (e - 2) * .17; L += [(A(.24 + (e - 2) * .13, 2.24, -.38), A(x + (e - 2) * .14, 2.62, -.5)), (A(.24 + (e - 2) * .13, 2.24, -.48), A(x, 2.1, -.62))]
+    for p, q in [((0,1.5,-.95),(0,1.5,-.95)), ((-.75,1.1,.1),(-1.0,.97,.15)), ((.75,1.1,.1),(.68,1.05,.08)), ((0,.6,.1),(-.15,.38,.15)), ((-.4,1.9,-.2),(-.4,1.9,-.2)), ((0,2.2,.6),(0,2.23,.62)), ((.46,2.14,.5),(.47,2.2,.48)), ((-.46,2.07,.5),(-.57,1.87,.52)), ((0,1.35,1.03),(.04,1.33,1.04)), ((.2,1.85,1.0),(.19,1.83,1.1)), ((-.45,1.7,.9),(-.45,1.7,.9)), (F0,(-.02,1.6,1.05))]: L.append((A(*p), A(*q)))
+    J = {-1: [(-.62,1.62,.28),(-.95,.94,.38),(-.86,.34,.56)], 1: [(.62,1.62,.28),(.86,.92,.4),(.78,.27,.58)]}
+    for s in (-1, 1):
+        for a, b in zip([(.62,1.62,.28),(.86,.92,.4),(.78,.3,.56)], J[s]): L.append((A(s * a[0], *a[1:]), A(*b)))
+        for i in range(4):
+            x = .61 + i * .108; z = .93 - abs(i - 1.5) * .035 + .12
+            if s < 0: L.append((A(-x, .03, z), A(-.72 - i * .15, .03, 1.2)))
+            else: f = i - 1.5; L.append((A(x, .03, z), A(.79 + f * .25, .03, 1.1 - .09 * abs(f))))
+        for q in [(.42,.95,-.42),(.54,.5,-.38),(.52,.2,-.44),(.54,.1,-.1)]: L.append((A(s * q[0], *q[1:]),) * 2)
+    return L
+def hands():
+    L = list(zip(along([(.015, .86, .62), (.07, .8, .8), tuple(c)], 9), along([(-.02, 1.0, .5), (.13, .7, .95), (-.05, .53, 1.4)], 9)))
+    for (a, b) in ((c, A(-.05, .53, 1.4)), (c + A(0, -.03, .008), A(-.07, .455, 1.6))):
+        for o, w in (((.028, 0, 0), (.19, 0, 0)), ((0, 0, .024), (0, .09, 0)), ((0, 0, -.024), (0, -.09, 0))): L += [(a + A(*o), b + A(*w)), (a - A(*o) * [1, 0, 0], b - A(*w) * [1, 0, 0])]
+    for i in range(4): L += list(zip(small(i), map(np.array, DG[i])))
+    return L
+faceTo = lambda p: Fw + ry(rz((p - F0) * 1.3, -.55), -.5); faceFrom = lambda p: F0 + rz(ry(p - Fw, .5), .55) / 1.3
+FOLD = {'twin': (A(.17, .74, .4), A(.1, .85, .45), .12), 'gripL': (A(-.15, .95, .5), A(-.02, .95, .52), .13), 'gripR': (A(.2, 1.1, .5), A(.04, 1.08, .52), .13), 'dig4': (A(.08, .42, 1.53), c + A(.012, -.02, .004), .035)}
+
 GROUP = lambda n: 'body' if n in ('hips', 'spine', 'chest') else n[:3] + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else ('leg' + n[-1]) if n.startswith(('leg', 'shi', 'foo')) else 'head'
-def group(n): g = GROUP(n); return 'arm' + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else g
+def group(n):
+    if n.startswith('dig'): return n[:4]
+    if n.startswith(('lit', 'twin')): return n[:4]
+    if n.startswith('grip') or n == 'face': return n
+    if n == 'crest': return 'body'
+    g = GROUP(n); return 'arm' + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else g
 def load(id):
     d = json.load(open(f'{root}/{id}.json')); a = {k: np.array(v['data'], float).reshape(-1, v['size']) * v['scale'] for k, v in d['attrs'].items()}; nm = a['normal'][:, :3]; a['normal'] = nm / np.maximum(1e-9, np.linalg.norm(nm, axis=1, keepdims=True)); n = [b['name'] for b in d['bones']]; J = a['skinIndex'].astype(int); W = a['skinWeight']
     a['part'] = np.array([group(x) for x in n])[J[np.arange(len(J)), W.argmax(1)]]; a['index'] = np.array(d['index']).reshape(-1, 3); return d, a
@@ -75,7 +121,9 @@ def nearest(p, part, b, keep, nrm=None):
 def put(d, name, v, kind, scale, norm): v = np.rint(np.asarray(v) / scale).astype(int); d['attrs'][name] = {'size': int(v.shape[1]), 'type': kind, 'norm': norm, 'scale': 1, 'data': v.ravel().tolist()}
 pad = lambda v, w=0: np.c_[v, np.full(len(v), float(w))]
 
-for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, .27))):
+for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, .27)), ('bear', bear, None)):
+    if ONLY and id not in ONLY: continue
+    if id == 'bear': bearBones()
     if id == 'star':  # 별 꼭짓점과 목깃이 맞붙어 구워진 삼각형은 머리가 돌 때 막대처럼 늘어난다. 머리를 돌려 보고 크게 늘어나는 것만 뺀다
         d = json.load(open(f'{root}/{id}.json')); n = [k['name'] for k in d['bones']]; p = np.array(d['attrs']['position']['data']).reshape(-1, 3) * 1e-5; J = np.array(d['attrs']['skinIndex']['data']).reshape(-1, 4); W = np.array(d['attrs']['skinWeight']['data']).reshape(-1, 4) / 255
         h = ((J == n.index('head')) * W).sum(1)[:, None]; I = np.array(d['index']).reshape(-1, 3); bad = np.zeros(len(I), bool); c = np.array([0, 1.95, 0]); L = lambda q: np.linalg.norm(q[I] - q[np.roll(I, 1, 1)], axis=2).max(1); l0 = L(p)
@@ -85,11 +133,23 @@ for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, 
     dA, a = load(id); dB, b = load(id + '_w'); L = marks(); P = np.array([l[0] for l in L]); Q = np.array([l[1] for l in L])
     def field(S, T): _, i = np.unique(np.rint(S * 40).astype(int), axis=0, return_index=True); return RBFInterpolator(S[i], (T - S)[i], kernel='linear', smoothing=.02, neighbors=None)
     F, G = field(P, Q), field(Q, P); far = lambda f, p: np.concatenate([f(p[i:i + 20000]) for i in range(0, len(p), 20000)])
+    fold = None
+    if id == 'bear':  # 손과 얼굴은 저마다의 길로
+        H = hands(); hp = np.array([l[0] for l in H]); hq = np.array([l[1] for l in H]); fine = lambda S, T: RBFInterpolator(S, T - S, kernel='linear', smoothing=1e-6); HF, HG = fine(hp, hq), fine(hq, hp); isHand = lambda P: np.array([g.startswith('dig') or g == 'litt' or g[:3] == 'lit' for g in P]); body = far
+        def far(f, p, me=None):
+            o = body(f, p); P_ = (a if f is F else b)['part']; m = isHand(P_); o[m] = body(HF if f is F else HG, p[m]); m = P_ == 'face'; o[m] = (faceTo if f is F else faceFrom)(p[m]) - p[m]; return o
+        fold = [(g == b['part'], *v) for g, v in FOLD.items()]
     everyA = np.ones(len(a['position']), bool); hold = everyA if cut is None else np.linalg.norm(a['position'] - np.array(cut[:3]), axis=1) > cut[3]
     # 원래 몸 → 새 몸
     p = a['position']; t = p + far(F, p); q, at = nearest(t, a['part'], b, np.ones(len(b['position']), bool), a['normal']); S = smoother(a); res = S(q - t, 14); turn = S(t + res - p, 3); n = S(b['normal'][at], 4); n /= np.maximum(1e-6, np.linalg.norm(n, axis=1, keepdims=True)); put(dA, 'turn', pad(turn), 'i16', 1e-4, False); put(dA, 'turnN', pad(n), 'i8', 1 / 127, True)
     # 새 몸 ← 원래 몸. 속에 든 부품은 원래 몸의 겉 안쪽에 숨어 있다가 드러난다
-    p = b['position']; t = p + far(G, p); q, at = nearest(t, b['part'], a, hold); near, an = q, a['normal'][at]; deep = np.einsum('ij,ij->i', near - t, an); inner = np.clip((deep - .015) / .03, 0, 1)[:, None]; goal = near - an * .004; goal = goal * (1 - inner) + np.where(deep[:, None] > .02, t, goal) * inner; S = smoother(b); far2 = np.linalg.norm(goal - t, axis=1) > .3; goal[far2] = t[far2]; print(id, 'unmatched', far2.sum(), set(b['part'][far2]), p[far2][:3].round(2).tolist()); turn = S(goal, 5) - p; n = S(an * (1 - inner) + b['normal'] * inner, 3); n /= np.maximum(1e-6, np.linalg.norm(n, axis=1, keepdims=True))
+    p = b['position']; t = p + far(G, p); q, at = nearest(t, b['part'], a, hold); near, an = q, a['normal'][at]; deep = np.einsum('ij,ij->i', near - t, an); inner = np.clip((deep - .015) / .03, 0, 1)[:, None]; goal = near - an * .004; goal = goal * (1 - inner) + np.where(deep[:, None] > .02, t, goal) * inner; S = smoother(b); far2 = np.linalg.norm(goal - t, axis=1) > .3; goal[far2] = t[far2]
+    if fold:
+        for m, o, to, k in fold: goal[m] = to + (p[m] - o) * k; inner[m] = 1
+    print(id, 'unmatched', far2.sum(), set(b['part'][far2]), p[far2][:3].round(2).tolist()); turn = S(goal, 5) - p
+    if fold:
+        for m, *_ in fold: turn[m] = goal[m] - p[m]
+    n = S(an * (1 - inner) + b['normal'] * inner, 3); n /= np.maximum(1e-6, np.linalg.norm(n, axis=1, keepdims=True))
     im = np.asarray(Image.open(f'{root}/s/{id}_color.webp').convert('RGB')); uv = a['uv'] if a['uv'].max() <= 2 else a['uv'] / 65535; X = np.clip((uv[at] * [im.shape[1], im.shape[0]]).astype(int), 0, [im.shape[1] - 1, im.shape[0] - 1]); lin = (im[X[:, 1], X[:, 0]] / 255.) ** 2.2
     put(dB, 'turn', pad(turn), 'i16', 1e-4, False); put(dB, 'turnN', pad(n), 'i8', 1 / 127, True); put(dB, 'was', np.c_[lin ** .5, 1 - inner[:, 0]], 'u8', 1 / 255, True)
     for i, d in ((id, dA), (id + '_w', dB)): json.dump(d, open(f'{root}/{i}.json', 'w'), separators=(',', ':'))

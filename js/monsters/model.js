@@ -50,20 +50,28 @@ const RIP = `uniform float uRip; bool torn(vec3 r, vec3 w){ if (uRip < .5) retur
 // uShed = 부위마다 변이가 나아간 정도 (머리, 팔, 다리, 몸통. 0~1). 뼈가 같은 두 몸이 같은 길을 따라 함께 휘어진다:
 //   원래 몸(uSide = 0)은 제 모양에서 새 몸의 모양으로 찌그러지고, 새 몸(uSide = 1)은 원래 몸의 모양에서 제 모양으로 펴진다. 꼭짓점마다 옮겨 갈 거리(turn)는 tools/monsters/match.py가 구워 둔다
 //   휘어지는 도중에 겉이 갈라져 찢기고, 찢긴 틈으로 바로 그 자리에 있던 새 몸이 드러난다. 두 몸이 같은 자리에 겹쳐 있으므로 튀어나오거나 사라지는 순간이 없다. 새 몸의 색도 원래 몸의 색(was)에서 이어진다
-const PART = `uniform vec4 uShed; uniform float uSide;
-float partly(vec3 p){ float x = abs(p.x), a = mix(.4, .22, smoothstep(.9, 1.3, p.y)), h = smoothstep(1.76, 1.94, p.y), m = smoothstep(a - .04, a + .1, x) * (1. - h), l = smoothstep(1.1, .86, p.y); return mix(mix(mix(uShed.w, uShed.z, l), uShed.y, m), uShed.x, h); }`;
+// uSeed = 몸통의 변이가 시작되는 자리(xyz)와 번져 나가는 정도(w). 뭉치는 배의 손에서 시작해 등과 엉덩이로 번진다. 0이면 온몸이 함께 변한다
+//   배에서 자라는 손(vHand)은 갈라지지 않고 작은 손의 모양에서 그대로 자란다. 자라는 속도는 관절의 자리(wreck.js의 sprouting)와 같다
+const PART = `uniform vec4 uShed, uSeed; uniform float uSide; varying float vHand;
+float partly(vec3 p){ if (uSeed.w > 0.) { float x = abs(p.x), b = clamp(uShed.w * (1. + uSeed.w) - uSeed.w * smoothstep(.15, 1.5, distance(p, uSeed.xyz)), 0., 1.), h = smoothstep(.42, .7, p.z) * smoothstep(1.18, 1.42, p.y) * smoothstep(.72, .55, x), m = smoothstep(.42, .62, x) * smoothstep(-.1, .2, p.z) * (1. - h), l = smoothstep(.95, .7, p.y) * smoothstep(0., -.25, p.z) * smoothstep(.15, .3, x); return mix(mix(mix(b, uShed.z, l), uShed.y, m), uShed.x, h); }
+float x = abs(p.x), a = mix(.4, .22, smoothstep(.9, 1.3, p.y)), h = smoothstep(1.76, 1.94, p.y), m = smoothstep(a - .04, a + .1, x) * (1. - h), l = smoothstep(1.1, .86, p.y); return mix(mix(mix(uShed.w, uShed.z, l), uShed.y, m), uShed.x, h); }`;
 const SHED = PART + `
-float shed(vec3 p){ return smoothstep(.14, 1., partly(p)) * 1.32 - .16 - mn(p * 6.) * .7 - mn(p * 21.) * .3; }`;
+float shed(vec3 p){ float s = smoothstep(.14, 1., partly(p)) * 1.32 - .16 - mn(p * 6.) * .7 - mn(p * 21.) * .3; return vHand > 0. ? mix(s, uShed.w > .02 ? 1. : -1., smoothstep(.3, .7, vHand)) : s; }`;
 const TURN = `attribute vec4 turn, turnN, was; varying vec4 vWas; varying vec3 vShed; ` + SHED + `
-float turnAt(vec3 p){ float k = clamp((partly(p) - mn(p * 2.6 + 4.) * .2) / .8, 0., 1.); return mix(k, k * k * (3. - 2. * k), .6); }
+float handOf(){
+#ifdef USE_SKINNING
+if (uSeed.w > 0.) { vec4 i = skinIndex; return dot(skinWeight, vec4(greaterThan(i, vec4(17.5))) * vec4(notEqual(i, vec4(30.))) + vec4(equal(i, vec4(5.)))); }
+#endif
+return 0.; }
+float turnAt(vec3 p){ float k = clamp((partly(p) - mn(p * 2.6 + 4.) * .2) / .8, 0., 1.); if (vHand > 0.) k = mix(k, clamp((uShed.w * 1.35 - .04) / .92, 0., 1.), vHand); return mix(k, k * k * (3. - 2. * k), .6); }
 vec3 turned(vec3 from, float k){ vec3 to = position + turn.xyz * 1e-4; return uSide > .5 ? mix(to, from, k) : mix(from, to, k); }
 bool turning(){ return uSide > .5 ? min(min(uShed.x, uShed.y), min(uShed.z, uShed.w)) < 1. : uShed.x + uShed.y + uShed.z + uShed.w > 0.; }`;
 // 찢긴 가장자리는 겉껍질이 말리듯 바깥으로 조금 들린다
-const BEND = `vShed = position; vWas = vec4(0.); if (turning()) { if (uSide > .5) vShed += turn.xyz * 1e-4; float tk = turnAt(vShed), sk = shed(vShed); transformed = turned(transformed, tk); if (uSide > .5) vWas = vec4(was.rgb * was.rgb, was.a * (1. - smoothstep(.3, .95, tk))); else transformed += turnN.xyz * .022 * smoothstep(-.16, 0., sk) * (1. - tk * .5); }`;
-const TURNED = `if (turning()) { vec3 q = uSide > .5 ? position + turn.xyz * 1e-4 : position; float tk = turnAt(q); vec3 n1 = mix(uSide > .5 ? turnN.xyz : objectNormal, uSide > .5 ? objectNormal : turnN.xyz, tk); if (dot(n1, n1) > 1e-4) objectNormal = normalize(n1); }`;
+const BEND = `vHand = handOf(); vShed = position; vWas = vec4(0.); if (turning()) { if (uSide > .5) vShed += turn.xyz * 1e-4; float tk = turnAt(vShed), sk = shed(vShed); transformed = turned(transformed, tk); if (uSide > .5) vWas = vec4(was.rgb * was.rgb, was.a * (1. - smoothstep(.3, .95, tk))); else transformed += turnN.xyz * .022 * smoothstep(-.16, 0., sk) * (1. - tk * .5); }`;
+const TURNED = `vHand = handOf(); if (turning()) { vec3 q = uSide > .5 ? position + turn.xyz * 1e-4 : position; float tk = turnAt(q); vec3 n1 = mix(uSide > .5 ? turnN.xyz : objectNormal, uSide > .5 ? objectNormal : turnN.xyz, tk); if (dot(n1, n1) > 1e-4) objectNormal = normalize(n1); }`;
 const PEEL = 'if (uSide > .5) { if (min(min(uShed.x, uShed.y), min(uShed.z, uShed.w)) < 1. && shed(vShed) <= 0.) discard; } else if (uShed.x + uShed.y + uShed.z + uShed.w > 0.) { float sk = shed(vShed); if (sk > 0.) discard; ';
 export class Morph {
-  constructor() { this.u = { uWarp: { value: Array.from({ length: 28 }, () => new THREE.Vector3()) }, uMouth: { value: new THREE.Vector4(0, 0, 1, 99) }, uJaw: { value: new THREE.Vector4(0, .3, 0, 0) }, uDent: { value: new THREE.Vector4(0, 0, 1, 1) }, uRip: { value: 0 }, uShed: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 0 } }; this.base = null; for (let i = 4; i < 7; i++) this.none(i); this.reset(); }
+  constructor() { this.u = { uWarp: { value: Array.from({ length: 28 }, () => new THREE.Vector3()) }, uMouth: { value: new THREE.Vector4(0, 0, 1, 99) }, uJaw: { value: new THREE.Vector4(0, .3, 0, 0) }, uDent: { value: new THREE.Vector4(0, 0, 1, 1) }, uRip: { value: 0 }, uShed: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 0 }, uSeed: { value: new THREE.Vector4(0, 0, 0, 0) } }; this.base = null; for (let i = 4; i < 7; i++) this.none(i); this.reset(); }
   none(i) { const W = this.u.uWarp.value; W[i * 4].set(0, -99, 0); W[i * 4 + 1].set(1, 1, 1); W[i * 4 + 2].set(0, 0, 0); W[i * 4 + 3].set(0, 0, 0); }
   // 변이로 굳은 얼굴: { mouth, jaw, grin }. 점프스케어가 끝나면 이 얼굴로 돌아온다
   keep(b) { this.base = b; if (!this.busy) this.reset(); }
@@ -77,7 +85,7 @@ export class Morph {
 
 export class Skin {
   constructor(uniforms, spec) {
-    this.u = { texN: uniforms.texN, uTime: { value: 0 }, uRain: { value: 1 }, uGrain: { value: spec.grain ?? .5 }, uTile: { value: spec.tile ?? 5 }, uLayer: { value: LAYER[spec.cloth ?? 'fabric'] }, uShine: { value: 0 }, uEye: { value: (spec.shine ?? [[0, -9, 0, 0], [0, -9, 0, 0]]).map(e => new THREE.Vector4(...e)) }, uShineColor: { value: new THREE.Color(spec.shineColor ?? 0xffffff) }, uFur: { value: spec.fur ?? 1 }, uBlack: { value: 0 }, uFresh: { value: 0 }, uNeck: { value: spec.neck ?? 99 }, uClean: { value: new THREE.Color(spec.clean ?? 0xffffff) }, uHole: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCut: { value: Array.from({ length: 2 }, () => new THREE.Vector4()) }, uCrack: { value: 0 }, uSoot: { value: 0 }, uSpark: { value: 0 }, uHot: { value: 0 }, uGlow: { value: 0 }, uGlowY: { value: -9 }, uGlowColor: { value: new THREE.Color(0xffffff) } }; this.morph = new Morph(); Object.assign(this.u, this.morph.u); this.spec = spec;
+    this.u = { texN: uniforms.texN, uTime: { value: 0 }, uRain: { value: 1 }, uGrain: { value: spec.grain ?? .5 }, uTile: { value: spec.tile ?? 5 }, uLayer: { value: LAYER[spec.cloth ?? 'fabric'] }, uShine: { value: 0 }, uEye: { value: (spec.shine ?? [[0, -9, 0, 0], [0, -9, 0, 0]]).map(e => new THREE.Vector4(...e)) }, uShineColor: { value: new THREE.Color(spec.shineColor ?? 0xffffff) }, uFur: { value: spec.fur ?? 1 }, uBlack: { value: 0 }, uFresh: { value: 0 }, uNeck: { value: spec.neck ?? 99 }, uClean: { value: new THREE.Color(spec.clean ?? 0xffffff) }, uHole: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCut: { value: Array.from({ length: 2 }, () => new THREE.Vector4()) }, uCrack: { value: 0 }, uSoot: { value: 0 }, uSpark: { value: 0 }, uHot: { value: 0 }, uGlow: { value: 0 }, uGlowY: { value: -9 }, uGlowColor: { value: new THREE.Color(0xffffff) } }; this.morph = new Morph(); Object.assign(this.u, this.morph.u); this.spec = spec; if (spec.worn?.seed) this.u.uSeed.value.set(...spec.worn.seed);
   }
   // 변이한 몸이 쓰는 값: 빗물, 빛, 점프스케어의 변형은 함께 쓰고, 상처와 턱은 따로 둔다 (이미 그 모양으로 빚었으므로)
   worn() {
@@ -141,5 +149,5 @@ export function makeBody(model, uniforms, spec, { shells = 9 } = {}) {
   if (shells && (spec.fur ?? 1) > 0) coat = furry(model.geo, model.hair, skin.coat(model.maps));
   // 변이한 뒤의 몸. 보이는 때는 wreck.js가 정한다
   let worn = null, wool = null; const W = spec.worn ? model.worn : null; if (W) { const u = skin.worn(), sync = () => skin.follow(); worn = new THREE.SkinnedMesh(W.geo, skin.body(W.maps, u)); worn.bind(sk, new THREE.Matrix4()); worn.receiveShadow = true; Object.defineProperty(worn, 'castShadow', { get: () => mesh.castShadow, set() {} }); worn.frustumCulled = false; worn.customDepthMaterial = skin.shade(u); worn.onBeforeRender = worn.onBeforeShadow = sync; worn.visible = false; root.add(worn); if (coat) { wool = furry(W.geo, W.hair, skin.coat(W.maps, u)); wool.onBeforeRender = sync; wool.visible = false; } }
-  root.name = model.name; return { root, mesh, coat, worn, wool, skin, bones, list: model.bones };
+  root.name = model.name; const grow = W ? model.bones.map((b, i) => ({ i, a: b.at, b: W.bones[i].at })).filter(q => q.a.some((v, k) => Math.abs(v - q.b[k]) > 1e-4)) : []; return { root, mesh, coat, worn, wool, skin, bones, sk, grow, list: model.bones };
 }

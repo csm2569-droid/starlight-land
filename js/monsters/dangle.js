@@ -12,7 +12,7 @@ const cog = (R, n, w) => { const s = new THREE.Shape(); for (let i = 0; i <= n *
 // 깨진 가면 조각: 둥글게 휜 얇은 껍데기, 가장자리는 들쭉날쭉하다
 const shard = (R, w, h, s = 0) => { const n = 11, P = [0, 0, 0], I = []; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, k = .72 + .5 * ((sin(i * 12.9 + s) * 43758.5 % 1 + 1) % 1); P.push(cos(a) * w * k, sin(a) * h * k, 0); I.push(0, i + 1, (i + 1) % n + 1); } for (let i = 0; i < P.length; i += 3) P[i + 2] = R - Math.sqrt(max(0, R * R - P[i] ** 2 - P[i + 1] ** 2)); for (let i = 2; i < P.length; i += 3) P[i] *= -1; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
 // [뼈, 매달린 자리, 부위(uShed의 순서), 부품들, 뻣뻣함]
-const SETS = { rabbit: () => [
+const SETS = { bear: () => [], rabbit: () => [
   ['eyeR', [.155, 2.09, .3], 0, [['red', tube([[0, .06, -.07], [.012, 0, .02], [.02, -.1, .03], [.004, -.2, .01]], .0065)], ['black', tube([[-.02, .06, -.07], [-.022, -.02, .02], [.006, -.12, .034], [0, -.21, .004]], .0075)], ['eye', new THREE.SphereGeometry(.066, 20, 14).translate(0, -.268, 0)], ['iris', new THREE.SphereGeometry(.036, 14, 8).scale(1, 1, .5).translate(.012, -.282, .052)], ['steel', new THREE.CylinderGeometry(.03, .042, .035, 12).translate(0, -.21, 0)]], 11],
   ['head', [.315, 2.1, .1], 0, [['black', tube([[-.05, .04, 0], [0, .02, .01], [.015, -.05, .01], [0, -.1, .015]], .0065)], ['mask', shard(.2, .105, .12, 3).rotateY(.75).rotateZ(.4).translate(.005, -.2, .02)], ['blush', shard(.2, .036, .04, 8).rotateY(.75).translate(.022, -.2, .042)]], 14],
   ['chest', [.07, 1.29, .27], 3, [['red', tube([[-.02, .1, -.1], [-.01, .02, 0], [.012, -.12, .012], [0, -.27, 0]], .0065)], ['brass', cog(.058, 10, .014).rotateY(.5).translate(0, -.325, 0)]], 8],
@@ -29,7 +29,7 @@ const SETS = { rabbit: () => [
   ['shinL', [-.18, .5, .08], 2, [['gold', shard(.2, .06, .1, 5).rotateY(-.5).translate(0, -.11, .01)], ['black', tube([[.02, .04, -.03], [0, 0, 0], [0, -.05, .008]], .006, 6)]], 15],
 ] };
 // 빈 눈구멍 속의 꺼져 가는 불: 자리, 색
-const LAMP = { rabbit: [[.15, 2.15, .165], 0xff3a14, .017], star: [[.15, 2.472, .115], 0xffb04a, .02] };
+const LAMP = { rabbit: [[.15, 2.15, .165], 0xff3a14, .017], bear: [[.05, 1.34, .4], 0xff6a24, .001], star: [[.15, 2.472, .115], 0xffb04a, .02] };
 const O = V(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 export class Dangle {
   constructor(a) {
