@@ -15,7 +15,7 @@ const STANCE = [{ y: 0, x: 0, z: 0, t: 0, c: 0 }, { y: .9, x: .45, z: 0, t: .15,
 const BODY = { lean: .035, bank: .035, twist: .16, wobble: 5, stiff: 42, stoop: [.24, .5], tilt: .8, live: 1, jab: 1, stance: 1, head: 'head', neck: null, lag: .1, chest: 'chest', fingers: ['fingL', 'fingR'] };
 
 // 최종 변이에서 실제로 커지는 몸 (배율 - 1)
-const GROWN = { bear: .3, rabbit: .2, star: .1, sheep: .07 };
+const GROWN = { bear: .3, rabbit: .2, star: .17, sheep: .07 };
 const UP = new THREE.Vector3(0, 1, 0), UP2 = new THREE.Vector3();
 
 export class Actor {
@@ -71,7 +71,7 @@ export class Actor {
   tail(g) {
     const B = this.B, S = this.s, W = this.w, t = this.t, k = (1 - W.grab) * (1 - W.leave) * (1 - W.spot), roll = this.spring('cock', (S.cock * .5 + this.st.c * B.stance * .55) * (1 - W.chase * .6), 26, 6) + ease(this.creep) * B.tilt * (this.nod % 2 ? -1 : 1); g.rot(B.head, this.jab * -.12, 0, (roll + sin(t * 51) * .05 * this.jab) * k); if (this.jab > .01) g.move(B.head, 0, 0, .06 * this.jab);
     const tw = this.jerk('fg', [1.2, 5], () => rnd(-1, 1), 18); B.fingers.forEach((n, i) => { if (g.b[n]) g.rot(n, (drift(t * 1.9, i * 4 + 2) * .14 + (i ? tw : -tw) * .1) * B.live * k); }); g.fk();
-    const h = vec(0, 0, 1).applyQuaternion(g.b[B.head].Q); if (hypot(h.x, h.z) > .35) this.headYaw = wrap(atan2(h.x, h.z) + this.R.yaw); // 실제로 얼굴이 향한 쪽. 두뇌의 시야가 이것을 쓴다
+    const h = vec(0, 0, 1).applyQuaternion(g.b[B.head].Q); if (hypot(h.x, h.z) > .35) this.headYaw = wrap(atan2(h.x, h.z) + this.R.yaw - (this.whirl ?? 0)); // 실제로 얼굴이 향한 쪽. 두뇌의 시야가 이것을 쓴다
   }
   pose() { const g = this.rig, R = this.R; g.ease = 1 - exp(-this.dt * 9); g.begin(); if (!this.scene) { this.heave(g); this.wreck.pre(g); } this.spec.pose(this, g, this.w); if (!this.scene) { this.tail(g); this.wreck.post(g); } if (this.w.spot > .001) { if (this.mode === 'spot') this.jolt = this.since; this.spec.spot?.(this, g, ease(this.w.spot), this.jolt ?? 0); g.fk(); } if (this.scene) { this.scene(this, g); g.fk(); } if (this.debut && !this.scene) this.debut.apply(this, g); if (this.smear > 0 && !this.scene) { strewn(this, .6); const k = 1 - this.smear; for (const n in this.parts) this.parts[n].k = k; this.slid = 1; } else if (this.slid) { this.slid = 0; this.parts = null; } if (this.parts || this.body.skin.u.uRip.value) this.body.skin.u.uRip.value = this.parts ? 3.4 * (this.R.size ?? 1) ** 2 : 0; if (this.parts || this.strain) lay(this, g); this.finish(this.dt); this.limbs4(); }
   // 등에서 땅을 짚는 네 갈고리 (talons.js). 몸의 자세가 정해진 뒤에 맞춘다

@@ -4,8 +4,8 @@
 import json, os, struct, subprocess, sys, time, io
 import numpy as np, xatlas, fast_simplification
 from PIL import Image
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1]; NAMES = sys.argv[2:] or ['rabbit', 'rabbit_w', 'star', 'bear', 'clown', 'sheep', 'doll']; TMP = '/tmp/sculpt'; os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)
-TRIS = dict(rabbit=46000, rabbit_w=62000, star=44000, bear=44000, clown=50000, sheep=46000, doll=56000); CELL = dict(rabbit=.0065, rabbit_w=.0055, star=.006, bear=.011, clown=.0055, sheep=.006, doll=.0055); SIZE = int(os.environ.get('SIZE', 2048))
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1]; NAMES = sys.argv[2:] or ['rabbit', 'rabbit_w', 'star', 'star_w', 'bear', 'clown', 'sheep', 'doll']; TMP = '/tmp/sculpt'; os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)
+TRIS = dict(rabbit=46000, rabbit_w=62000, star=44000, star_w=64000, bear=44000, clown=50000, sheep=46000, doll=56000); CELL = dict(rabbit=.0065, rabbit_w=.0055, star=.006, star_w=.0055, bear=.011, clown=.0055, sheep=.006, doll=.0055); SIZE = int(os.environ.get('SIZE', 2048))
 CUT = dict(rabbit=[['eyeL'], ['eyeR']], rabbit_w=[['eyeL'], ['eyeR']], doll=[['headA'], ['headC'], ['cage'], ['armP', 'foreP', 'handP']])
 run = lambda *a: subprocess.run([os.path.join(HERE, 'sculpt'), *map(str, a)], check=True)
 def get(f, t): n = struct.unpack('I', f.read(4))[0]; return np.frombuffer(f.read(n * np.dtype(t).itemsize), t)

@@ -70,7 +70,7 @@ export class Skin {
   }
   // 변이한 몸이 쓰는 값: 빗물, 빛, 점프스케어의 변형은 함께 쓰고, 상처와 턱은 따로 둔다 (이미 그 모양으로 빚었으므로)
   worn() {
-    const S = this.spec.worn, none = [[0, -99, 0], [1, 1, 1], [0, 0, 0], [0, 0, 0]], v = this.u.uWarp.value; return this.w = { ...this.u, uSide: { value: 1 }, uWarp: { value: v.map((q, i) => i < 16 ? q : new THREE.Vector3(...none[i % 4])) }, uMouth: { value: new THREE.Vector4(S.mouth.y, S.mouth.k, S.mouth.w, S.mouth.z) }, uJaw: { value: new THREE.Vector4(0, S.mouth.fall, 0, 0) }, uCrack: { value: 0 }, uShine: { value: S.shine ?? 0 }, uEye: { value: S.eyes.map(e => new THREE.Vector4(...e)) }, uShineColor: { value: new THREE.Color(S.glow ?? 0xffffff) } };
+    const S = this.spec.worn, none = [[0, -99, 0], [1, 1, 1], [0, 0, 0], [0, 0, 0]], v = this.u.uWarp.value; return this.w = { ...this.u, uSide: { value: 1 }, uWarp: { value: v.map((q, i) => i < 16 ? q : new THREE.Vector3(...none[i % 4])) }, uMouth: { value: new THREE.Vector4(S.mouth.y, S.mouth.k, S.mouth.w, S.mouth.z) }, uJaw: { value: new THREE.Vector4(0, S.mouth.fall, 0, 0) }, uCrack: { value: 0 }, ...(S.dark ? { uGlow: { value: 0 } } : {}), uShine: { value: S.shine ?? 0 }, uEye: { value: S.eyes.map(e => new THREE.Vector4(...e)) }, uShineColor: { value: new THREE.Color(S.glow ?? 0xffffff) } };
   }
   // 그리기 직전에 턱을 맞춘다. 벌어진 채로 빚은 입이므로 말하거나 놀라게 할 때 더 벌어지는 만큼만 움직인다
   follow() { const a = this.u.uJaw.value, b = this.w.uJaw.value, x = Math.max(0, a.x - (this.morph.base?.jaw ?? 0)); b.x = x; b.w = a.w; }
