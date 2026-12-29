@@ -93,6 +93,51 @@ def hands():
 faceTo = lambda p: Fw + ry(rz((p - F0) * 1.3, -.55), -.5); faceFrom = lambda p: F0 + rz(ry(p - Fw, .5), .55) / 1.3
 FOLD = {'twin': (A(.17, .74, .4), A(.1, .85, .45), .12), 'gripL': (A(-.15, .95, .5), A(-.02, .95, .52), .13), 'gripR': (A(.2, 1.1, .5), A(.04, 1.08, .52), .13), 'dig4': (A(.08, .42, 1.53), c + A(.012, -.02, .004), .035)}
 
+# ── 빙글이 ── 얼굴의 뼈와 손가락의 뼈를 원래 몸에도 더한다. 자리는 원래 몸의 자리, 차례는 clown_w.h의 clownw()와 같다
+CC = A(0, 1.82, .03); FO = [[(-.028, -.06, .02), (-.07, -.125, .045), (-.075, -.19, .06)]] + [[((i - 1.5) * .024 + .004, -.125, .015), ((i - 1.5) * .0456 + .01, -.225, .03 + .01 * (i & 1)), ((i - 1.5) * .0552 + .01, -.325 - .02 * (i == 1), .012)] for i in range(4)]
+FW = [[[(.05,-.1,.03),(.12,-.19,.08),(.11,-.31,.13)],[(.032,-.145,.015),(.07,-.32,.05),(.05,-.5,.1)],[(.004,-.155,.012),(0,-.36,.02),(-.02,-.57,.08)],[(-.024,-.145,.01),(-.07,-.3,.03),(-.08,-.47,.07)],[(-.045,-.125,.008),(-.13,-.24,.02),(-.17,-.38,.05)]], [[(-.05,-.1,.03),(-.13,-.17,.07),(-.13,-.29,.11)],[(-.032,-.145,.015),(-.08,-.29,.04),(-.07,-.44,.09)],[(-.004,-.155,.012),(-.01,-.33,.03),(.01,-.49,.07)],[(.024,-.145,.01),(.06,-.31,.02),(.08,-.45,.06)],[(.045,-.125,.008),(.12,-.22,.02),(.18,-.32,.05)]]]
+W0 = [A(-.4, .78, .06), A(.4, .78, .06)]; W1 = [A(-.62, .84, .06), A(.63, .52, .05)]; CWN = A(.06, 2.63, .07)
+def wasFinger(s, i): return [W0[s] + A(*k) * [-1 if s == 0 else 1, 1, 1] for k in FO[i]]  # 안쪽부터 엄지, 넷. 왼손은 거울에 비친 모양
+CB = [('jaw', 'head', CC + A(0, -.06, -.03)), ('lipL', 'head', CC + A(-.13, -.04, .08)), ('lipR', 'head', CC + A(.13, -.04, .08)), ('eyeL', 'head', CC + A(-.078, .045, .14)), ('eyeR', 'head', CC + A(.078, .045, .14)), ('nose', 'head', CC + A(0, -.018, .16)), ('tufL', 'head', CC + A(-.16, .06, -.04)), ('tufR', 'head', CC + A(.16, .06, -.04)), ('drum', 'chest', A(0, 1.34, .03))] + [q for s in (0, 1) for i in range(5) for q in ((f'fg{"LR"[s]}{i}a', 'fing' + 'LR'[s], wasFinger(s, i)[0]), (f'fg{"LR"[s]}{i}b', f'fg{"LR"[s]}{i}a', wasFinger(s, i)[1]))]
+def clownBones():
+    f = f'{root}/clown.json'; d = json.load(open(f)); n = [b['name'] for b in d['bones']]
+    if 'jaw' in n: return
+    for name, up, at in CB: n.append(name); d['bones'].append({'name': name, 'parent': n.index(up), 'at': [round(float(v), 5) for v in at]})
+    p = np.array(d['attrs']['position']['data']).reshape(-1, 3) * d['attrs']['position']['scale']; J = np.array(d['attrs']['skinIndex']['data']).reshape(-1, 4); W = np.array(d['attrs']['skinWeight']['data']).reshape(-1, 4) / 255.; F = np.zeros((len(p), len(n))); np.add.at(F, (np.arange(len(p))[:, None], J), W)
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); m = p - CC; h = n.index('head'); far = lambda *c: np.linalg.norm(m - A(*c), axis=1); front = ss(-.02, .06, m[:, 2]); line = -.085 + 2.6 * m[:, 0] ** 2
+    def take(name, w): w = np.clip(w, 0, 1) * F[:, h]; F[:, h] -= w; F[:, n.index(name)] += w
+    take('nose', ss(.062, .046, far(0, -.018, .212)))
+    for q, e in ((-1, 'L'), (1, 'R')): g = m - A(.21 * q, .06, -.04); take('tuf' + e, ss(.13, .16, m[:, 0] * q) * ss(.18, .1, np.linalg.norm(g * [1, .8, 1], axis=1) - .03)); take('lip' + e, ss(.05, .13, m[:, 0] * q) * ss(.075, .03, abs(m[:, 1] - line)) * front); take('eye' + e, ss(.05, .03, far(.078 * q, .045, .17)) * .8)
+    take('jaw', ss(.01, -.025, m[:, 1] - line) * front)
+    def seg(q, a, b): e = b - a; t = np.clip((q - a) @ e / (e @ e), 0, 1); return np.linalg.norm(q - a - t[:, None] * e, axis=1)
+    for s in (0, 1):
+        k = n.index('fing' + 'LR'[s]); hd = n.index('hand' + 'LR'[s]); sel = np.where(F[:, k] + F[:, hd] > .5)[0]; q = p[sel]; L = [(hd, W0[s], W0[s] + A(0, -.1, .012), .03)]
+        for i in range(5): t = wasFinger(s, i); L += [(n.index(f'fg{"LR"[s]}{i}a'), t[0], t[1], .012), (n.index(f'fg{"LR"[s]}{i}b'), t[1], t[2], .01)]
+        w = np.stack([1 / np.maximum(1e-3, seg(q, a, b) - r + .012) ** 5 for _, a, b, r in L], 1); w /= w.sum(1, keepdims=True); G = (F[sel, k] + F[sel, hd]); F[sel, k] = F[sel, hd] = 0; F[np.ix_(sel, [l[0] for l in L])] += w * G[:, None]
+    o = np.argsort(-F, 1)[:, :4]; v = np.take_along_axis(F, o, 1); v = np.rint(v / v.sum(1, keepdims=True) * 255).astype(int); v[:, 0] += 255 - v.sum(1); d['attrs']['skinIndex']['data'] = o.ravel().tolist(); d['attrs']['skinWeight']['data'] = v.ravel().tolist(); json.dump(d, open(f, 'w'), separators=(',', ':')); print('clown bones', len(n), {x: int((o[:, 0] == n.index(x)).sum()) for x, *_ in CB})
+def clown():
+    L = []; add = lambda p, q: L.append((np.array(p, float), np.array(q, float)))
+    for p, q in [((0,.86,0),(0,1.13,0)), ((0,1.02,0),(-.03,1.3,.035)), ((0,1.16,0),(.035,1.52,0)), ((0,1.34,0),(0,1.72,-.01)), ((0,1.5,0),(-.01,1.92,-.01)), ((0,1.02,.13),(-.075,1.265,.27)), ((0,1.02,-.12),(-.03,1.25,-.14)), ((0,1.6,0),(.03,2.2,0)), ((0,1.535,.2),(-.02,1.9,.36)), ((0,1.535,-.2),(-.02,2.0,-.36)), ((-.2,1.535,0),(-.36,2.1,0)), ((.2,1.535,0),(.34,1.84,0))]: add(p, q)
+    for z in (0, .1, .2): add((0, 1.22, -.17 - z), (-.02, 1.6, -.1 - z * 1.4))
+    f = lambda *v: CC + A(*v); g = lambda *v: CWN + A(*v)
+    for p, q in [((0,.2,0),(0,.3,-.02)), ((0,0,-.18),(0,0,-.22)), ((-.078,.045,.17),(-.112,.1,.24)), ((.078,.045,.17),(.128,.06,.23)), ((0,-.018,.235),(-.01,-.03,.35)), ((0,-.17,.12),(-.03,-.42,.2)), ((-.17,-.02,.08),(-.24,-.02,.1)), ((.17,-.02,.08),(.24,-.03,.1)), ((0,.1,.17),(0,.2,.2)), ((-.21,.06,-.04),(-.36,.12,-.05)), ((-.26,.17,-.04),(-.5,.45,-.03)), ((-.28,-.02,-.04),(-.5,-.08,-.03)), ((-.21,.17,-.04),(-.4,.35,-.05)), ((.21,.06,-.04),(.25,.1,-.05)), ((.28,.16,-.04),(.42,.24,-.02)), ((.28,-.02,-.04),(.42,-.2,.02)), ((.075,.19,-.01),(.09,.33,-.03)), ((-.03,.43,-.01),(.38,.5,.01)), ((.02,.31,-.01),(.17,.55,-.02))]: add(f(*p), g(*q))
+    for a in np.linspace(-1.2, 1.2, 7):  # 웃음: 앞에만 있던 입꼬리가 귀 뒤까지 간다
+        x = .165 * a / 1.2; add((x, 1.735 + 2.6 * x * x, .03 + .2 - 1.6 * x * x), g(np.sin(a * 1.2) * .24, -.185 + .175 * (a * 1.2) ** 2 + .03 * a, np.cos(a * 1.2) * .25 - .06))
+    J = [[(-.235,2.02,-.01),(-.52,1.44,-.09),W1[0]], [(.2,1.8,0),(.45,1.17,-.07),W1[1]]]; K = [[(-.1,1.18,0),(-.15,.66,.06),(-.14,.1,-.02)], [(.1,1.2,0),(.11,.6,.02),(.14,.1,-.02)]]
+    for s, e in ((0, -1), (1, 1)):
+        for P, Q, n in (([(.18*e,1.43,0),(.34*e,1.1,-.05),W0[s]], J[s], 5), ([(.09*e,.86,0),(.115*e,.47,.03),(.12*e,.1,-.02)], K[s], 5)):
+            for i in range(2): L.extend(zip(line(P[i], P[i + 1], n), line(Q[i], Q[i + 1], n)))
+        for i in range(5):
+            for p, q in zip(wasFinger(s, i), FW[s][i]): add(p, W1[s] + A(*q))
+        for z in (0, .15, .3, .42):
+            r = lambda x, y, z, a: (x * np.cos(a) + z * np.sin(a), y, -x * np.sin(a) + z * np.cos(a)); u = r(0, .06 + .12 * (z > .4), z, -.3); p = (.12 * e + u[0] * -e if e < 0 else .12 + -u[0], u[1], u[2])
+            if s == 0: q = {0: (-.14,.062,0), .15: (-.17,.066,.3), .3: (-.235,.1,.74), .42: (-.232,.28,.64)}[z]
+            else: u = r(0, .1 + .1 * (z > .4), z * .8, -.62); q = (.14 - u[0] * -1, u[1], u[2])
+            add(p, q)
+    return L
+CFOLD = {'drum': (A(0, 1.71, .03), A(0, 1.34, .02), .55)}
+def clownGroup(n): return n if n in ('key', 'nose', 'tufL', 'tufR', 'drum', 'hat') else 'head' if n in ('head', 'neck', 'jaw') or n[:3] in ('lip', 'eye') else 'fg' + n[2:4] if n[:2] == 'fg' else 'arm' + n[-1] if n[:4] in ('armL', 'armR', 'fore', 'hand', 'fing') else 'leg' + n[-1] if n[:3] in ('leg', 'shi', 'foo') else 'body'
+
 GROUP = lambda n: 'body' if n in ('hips', 'spine', 'chest') else n[:3] + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else ('leg' + n[-1]) if n.startswith(('leg', 'shi', 'foo')) else 'head'
 def group(n):
     if n.startswith('dig'): return n[:4]
@@ -102,7 +147,7 @@ def group(n):
     g = GROUP(n); return 'arm' + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else g
 def load(id):
     d = json.load(open(f'{root}/{id}.json')); a = {k: np.array(v['data'], float).reshape(-1, v['size']) * v['scale'] for k, v in d['attrs'].items()}; nm = a['normal'][:, :3]; a['normal'] = nm / np.maximum(1e-9, np.linalg.norm(nm, axis=1, keepdims=True)); n = [b['name'] for b in d['bones']]; J = a['skinIndex'].astype(int); W = a['skinWeight']
-    a['part'] = np.array([group(x) for x in n])[J[np.arange(len(J)), W.argmax(1)]]; a['index'] = np.array(d['index']).reshape(-1, 3); return d, a
+    a['part'] = np.array([(clownGroup if id.startswith('clown') else group)(x) for x in n])[J[np.arange(len(J)), W.argmax(1)]]; a['index'] = np.array(d['index']).reshape(-1, 3); return d, a
 def smoother(a):  # 이음매에서 갈라진 꼭짓점을 하나로 보고 이웃과 섞는다
     _, inv = np.unique(np.rint(a['position'] * 2e4).astype(int), axis=0, return_inverse=True); inv = inv.ravel(); n = inv.max() + 1; I = inv[a['index']]; e = np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); M = sparse.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr(); M = ((M + M.T) > 0).astype(float); M = M + sparse.diags((np.asarray(M.sum(1)).ravel() == 0).astype(float)); M = sparse.diags(1 / np.maximum(1, np.asarray(M.sum(1)).ravel())) @ M; c = np.bincount(inv, minlength=n)[:, None]
     def go(v, k):
@@ -121,9 +166,10 @@ def nearest(p, part, b, keep, nrm=None):
 def put(d, name, v, kind, scale, norm): v = np.rint(np.asarray(v) / scale).astype(int); d['attrs'][name] = {'size': int(v.shape[1]), 'type': kind, 'norm': norm, 'scale': 1, 'data': v.ravel().tolist()}
 pad = lambda v, w=0: np.c_[v, np.full(len(v), float(w))]
 
-for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, .27)), ('bear', bear, None)):
+for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, .27)), ('bear', bear, None), ('clown', clown, None)):
     if ONLY and id not in ONLY: continue
     if id == 'bear': bearBones()
+    if id == 'clown': clownBones()
     if id == 'star':  # 별 꼭짓점과 목깃이 맞붙어 구워진 삼각형은 머리가 돌 때 막대처럼 늘어난다. 머리를 돌려 보고 크게 늘어나는 것만 뺀다
         d = json.load(open(f'{root}/{id}.json')); n = [k['name'] for k in d['bones']]; p = np.array(d['attrs']['position']['data']).reshape(-1, 3) * 1e-5; J = np.array(d['attrs']['skinIndex']['data']).reshape(-1, 4); W = np.array(d['attrs']['skinWeight']['data']).reshape(-1, 4) / 255
         h = ((J == n.index('head')) * W).sum(1)[:, None]; I = np.array(d['index']).reshape(-1, 3); bad = np.zeros(len(I), bool); c = np.array([0, 1.95, 0]); L = lambda q: np.linalg.norm(q[I] - q[np.roll(I, 1, 1)], axis=2).max(1); l0 = L(p)
@@ -134,6 +180,7 @@ for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, 
     def field(S, T): _, i = np.unique(np.rint(S * 40).astype(int), axis=0, return_index=True); return RBFInterpolator(S[i], (T - S)[i], kernel='linear', smoothing=.02, neighbors=None)
     F, G = field(P, Q), field(Q, P); far = lambda f, p: np.concatenate([f(p[i:i + 20000]) for i in range(0, len(p), 20000)])
     fold = None
+    if id == 'clown': fold = [(g == b['part'], *v) for g, v in CFOLD.items()]
     if id == 'bear':  # 손과 얼굴은 저마다의 길로
         H = hands(); hp = np.array([l[0] for l in H]); hq = np.array([l[1] for l in H]); fine = lambda S, T: RBFInterpolator(S, T - S, kernel='linear', smoothing=1e-6); HF, HG = fine(hp, hq), fine(hq, hp); isHand = lambda P: np.array([g.startswith('dig') or g == 'litt' or g[:3] == 'lit' for g in P]); body = far
         def far(f, p, me=None):

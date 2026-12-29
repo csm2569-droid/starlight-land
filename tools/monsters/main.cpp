@@ -6,6 +6,7 @@
 #include "bear.h"
 #include "bear_w.h"
 #include "clown.h"
+#include "clown_w.h"
 #include "sheep.h"
 #include "doll.h"
 template <class T> static void put(FILE *f, const vector<T> &v) { uint32_t n = v.size(); fwrite(&n, 4, 1, f); fwrite(v.data(), sizeof(T), n, f); }
@@ -56,7 +57,7 @@ static void render(const Monster &m, int Wd, int Ht, V eye, V look, float fov, c
   FILE *f = fopen(out, "wb"); fprintf(f, "P6 %d %d 255\n", Wd, Ht); fwrite(C.data(), 1, C.size(), f); fclose(f);
 }
 int main(int c, char **v) {
-  string cmd = v[1], who = v[2]; Monster m = who == "rabbit" ? rabbit() : who == "rabbit_w" ? rabbitw() : who == "star" ? star() : who == "star_w" ? starw() : who == "bear" ? bear() : who == "bear_w" ? bearw() : who == "clown" ? clown() : who == "sheep" ? sheep() : doll();
+  string cmd = v[1], who = v[2]; Monster m = who == "rabbit" ? rabbit() : who == "rabbit_w" ? rabbitw() : who == "star" ? star() : who == "star_w" ? starw() : who == "bear" ? bear() : who == "bear_w" ? bearw() : who == "clown" ? clown() : who == "clown_w" ? clownw() : who == "sheep" ? sheep() : doll();
   if (cmd == "mesh") mesh(m, atof(v[3]), v[4]); else if (cmd == "attrs") attrs(m, v[3], v[4]); else if (cmd == "bake") bake(m, v[3], atoi(v[4]), v[5]);
   else if (cmd == "bones") { printf("["); for (size_t i = 0; i < m.bones.size(); i++) { auto &b = m.bones[i]; printf("%s{\"name\":\"%s\",\"parent\":\"%s\",\"at\":[%g,%g,%g]}", i ? "," : "", b.name.c_str(), b.parent.c_str(), b.at.x, b.at.y, b.at.z); } printf("]\n"); }
   else if (cmd == "render") render(m, atoi(v[3]), atoi(v[4]), {(float)atof(v[5]), (float)atof(v[6]), (float)atof(v[7])}, {(float)atof(v[8]), (float)atof(v[9]), (float)atof(v[10])}, atof(v[11]), v[12]);
