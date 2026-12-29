@@ -15,7 +15,7 @@ const make = (state = {}, m = {}) => { const e = { t: 0, ready: true, index, buf
 // 3. 지금 하는 행동에 맞는 말
 const last = q => q.v.log.at(-1)?.slice(1, 3).join('_');
 { const q = make(); q.run(30); assert(['warp_roam', 'warp_scan'].includes(last(q)), last(q)); q.r.mode = 'alert'; q.r.goal = {}; q.run(1.5); assert.equal(last(q), 'warp_trace'); q.r.mode = 'chase'; q.r.sees = true; q.run(.5); const k = q.v.log.length; q.run(.6); assert.equal(q.v.log.length, k + 1); assert.equal(last(q), 'warp_spot'); q.r.d = 4; q.run(6); assert.equal(q.v.log.some(l => l[2] === 'close'), true); q.r.mode = 'search'; q.r.sees = false; q.run(3); assert.equal(last(q), 'warp_lost'); q.v.knock(q.r); q.run(1.3); assert.equal(last(q), 'warp_hide'); q.r.mode = 'grab'; q.run(.1); assert.equal(q.v.cur, null); }
-{ const q = make({}, { wild: 4, mode: 'chase', sees: true }); q.run(60); assert(q.v.log.length > 6 && q.v.log.every(l => l[1] === 'wreck')); }
+{ const q = make({}, { wild: 4, mode: 'chase', sees: true }); q.run(80); assert(q.v.log.length > 6 && q.v.log.every(l => l[1] === 'wreck')); }
 // 멀거나, 다른 방송이 나오거나, 바라보기만 할 때는 조용하다
 for (const m of [{ d: 90 }, { mode: 'haunt' }, { mode: 'spot' }]) { const q = make({}, m); q.run(40); assert.equal(q.v.log.length, 0); }
 

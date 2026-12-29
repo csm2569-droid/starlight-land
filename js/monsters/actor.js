@@ -15,7 +15,7 @@ const STANCE = [{ y: 0, x: 0, z: 0, t: 0, c: 0 }, { y: .9, x: .45, z: 0, t: .15,
 const BODY = { lean: .035, bank: .035, twist: .16, wobble: 5, stiff: 42, stoop: [.24, .5], tilt: .8, live: 1, jab: 1, stance: 1, head: 'head', neck: null, lag: .1, chest: 'chest', fingers: ['fingL', 'fingR'] };
 
 // 최종 변이에서 실제로 커지는 몸 (배율 - 1)
-const GROWN = { bear: .3, rabbit: .08, star: .1, sheep: .07 };
+const GROWN = { bear: .3, rabbit: .2, star: .1, sheep: .07 };
 const UP = new THREE.Vector3(0, 1, 0), UP2 = new THREE.Vector3();
 
 export class Actor {
@@ -26,6 +26,8 @@ export class Actor {
   }
   place(x, y, z, yaw) { Object.assign(this.R, { x, y, z, yaw }); this.last = { x, z }; this.v.x = this.v.z = 0; this.speed = this.turn = this.creep = this.a.f = this.a.s = 0; this.lastYaw = yaw; this.headYaw = yaw; this.st = { ...STANCE[0] }; for (const k in this.w) this.w[k] = 0; for (const s of Object.values(this.springs)) s.x = s.v = 0; this.feet.reset(this.R); this.rig.forget(); const q = this.wreck; q.limp = q.tremor = q.lying = q.spark = 0; q.tidy(); q.tip.identity(); this.spec.init?.(this); this.hold = 0; this.set('idle'); }
   set(mode) { if (mode === this.mode) return; this.was = this.mode; this.mode = mode; this.since = 0; this.spec.enter?.(this, mode); }
+  // 털. 변이하며 겉이 벗겨지는 동안에는 두 몸의 털이 함께 보인다
+  fuzz(on) { const b = this.body, k = this.wreck.bare ?? [0, 0]; if (b.coat) b.coat.visible = on && k[0] < 1; if (b.wool) b.wool.visible = on && k[1] > 0; }
   // 보이지 않는 사이에 자세를 바꾼다
   settle(n) { this.st = { ...STANCE[n % STANCE.length] }; this.nod++; }
   spring(n, goal, k, d) { return (this.springs[n] ??= new Spring(k, d)).to(goal, this.dt); }
@@ -39,14 +41,14 @@ export class Actor {
     this.creep = stare ? min(1, this.creep + dt * .22) : max(0, this.creep - dt * 2.5); if (this.speed > .25 || this.mode === 'chase' || this.mode === 'leave' || this.mode === 'grab') for (const k in this.st) this.st[k] *= exp(-dt * 3);
     if (this.since < .02 || dt > 0) for (const k in W) { const g = k === 'walk' ? clamp(this.speed / 1.2) : k === 'chase' && this.mode !== 'chase' ? (this.runK ?? 0) * clamp(this.speed / .8) : this.mode === k || (k === 'watch' && this.mode === 'spot') ? 1 : 0, sp = this.wreck.limp > .5 ? 6 : k === 'spot' ? this.mode === 'spot' ? 9 : 3 : this.spec.blend?.[k] ?? 3; W[k] = clamp(W[k] + Math.sign(g - W[k]) * min(abs(g - W[k]), dt * sp)); }
     R.size = this.grown(this.wreck.r); this.root.scale.setScalar(R.size); R.x = p.x; R.z = p.z; R.y += (p.y - R.y) * min(1, dt * 14); if (abs(p.y - R.y) > 1.2) R.y = p.y; R.yaw = p.yaw; this.s = { target, d, seen, light, stoop, cock, stare, charge, lash, peer }; this.s.tight = this.tight = (this.tight ?? 0) + (tight - (this.tight ?? 0)) * min(1, dt * 3); R.wide = mix(1, .62, this.tight); this.gait = this.stride(); this.wreck.tick(dt); if (this.wreck.limp > .25 || this.glue) { this.feet.reset(R); for (const f of this.feet.f) f.w.y = max(R.y, min(f.w.y, R.y + .3)); } else this.feet.update(dt, R, this.v, this.gait);
-    this.body.skin.u.uTime.value = this.t; this.body.skin.u.uRain.value += (rain - this.body.skin.u.uRain.value) * min(1, dt * .3); if (this.body.coat) this.body.coat.visible = Actor.fur && !this.thin && d < 11;
+    this.body.skin.u.uTime.value = this.t; this.body.skin.u.uRain.value += (rain - this.body.skin.u.uRain.value) * min(1, dt * .3); this.fuzz(Actor.fur && !this.thin && d < 11);
     // 끊어 움직이기: 정한 간격마다만 자세를 바꾼다
-    if (this.stop) return; const q = this.wreck.r, f = this.stutter || (this.spec.frames?.(this) ?? 0) || (q > 2.5 && this.wreck.limp < .1 && sin(this.t * 1.3) + sin(this.t * 2.9) > (q > 3.5 ? .1 : .8) ? 13 : 0); if (this.wreck.strips.length) this.wreck.late(dt); this.hold -= dt; if (f && this.hold > 0 && !this.scene) return; this.hold = f ? rnd(.7, 1.3) / f : 0; this.pose();
+    if (this.stop) return; const q = this.wreck.r, f = this.stutter || (this.spec.frames?.(this) ?? 0) || (q > 2.5 && this.wreck.limp < .1 && sin(this.t * 1.3) + sin(this.t * 2.9) > (q > 3.5 ? .1 : .8) ? 13 : 0); if (this.wreck.strips.length) this.wreck.late(dt); this.hold -= dt; if (f && this.hold > 0 && !this.scene) return void this.wreck.hang?.update(dt); this.hold = f ? rnd(.7, 1.3) / f : 0; this.pose(); this.wreck.hang?.update(dt);
   }
   grown(r) { const k = GROWN[this.spec.name], X = this.wreck.EX, v = X?.grow ? 1 + X.grow * ease(clamp(this.wreck.volt)) : 1; return k ? (1 + k * ease(clamp(r - 3))) * v : v; }
   // ── 진화 장면 ── puppet = { T, env }가 있는 동안은 morphosis.js가 시각 T의 자세를 정한다. dt는 매달린 것이 흔들리는 데만 쓴다
   play(dt, p) {
-    const R = this.R, q = this.puppet; Object.assign(R, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }); this.last = { x: p.x, z: p.z }; this.lastYaw = p.yaw; this.since += dt; this.body.skin.u.uTime.value = q.T; if (this.body.coat) this.body.coat.visible = Actor.fur && !this.thin; perform(this, q.T, q.env, dt); this.finish(dt); if (this.wreck.tal) { this.wreck.tal.acc += max(0, dt); this.limbs4(); } if (this.wreck.strips.length && dt >= 0) this.wreck.late(dt); this.root.updateMatrixWorld();
+    const R = this.R, q = this.puppet; Object.assign(R, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }); this.last = { x: p.x, z: p.z }; this.lastYaw = p.yaw; this.since += dt; this.body.skin.u.uTime.value = q.T; this.fuzz(Actor.fur && !this.thin); perform(this, q.T, q.env, dt); this.finish(dt); if (this.wreck.tal) { this.wreck.tal.acc += max(0, dt); this.limbs4(); } if (this.wreck.strips.length && dt >= 0) this.wreck.late(dt); this.wreck.hang?.update(max(0, dt)); this.root.updateMatrixWorld();
   }
   // 지금 자세를 기억했다가 sec초 동안 다음 자세로 잇는다. 모델이 갑자기 다른 자세로 튀지 않게 한다
   blend(sec) { this.fade = { len: sec, left: sec, S: this.rig.list.map(b => ({ q: b.q.clone(), a: b.add.clone(), k: b.k })), y: this.root.position.y }; }

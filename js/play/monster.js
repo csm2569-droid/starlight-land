@@ -20,12 +20,12 @@ export class Monster {
   // 모델은 필요해질 때 받는다. 휴대폰은 텍스처가 작은 모델(monsters/s)을 쓴다
   load() {
     const g = this.g; return this.loading ??= (async () => {
-      const [{ default: spec }, model] = await Promise.all([import(`../monsters/${this.id}.js`), loadModel(this.id, g.phone)]); for (const t of model.maps) { await breath(); g.renderer.initTexture(t); } await breath(); g.warm?.upload(model.geo); await breath();
+      const [{ default: spec }, model] = await Promise.all([import(`../monsters/${this.id}.js`), loadModel(this.id, g.phone)]); if (spec.worn) { await breath(); model.worn = await loadModel(spec.worn.id, g.phone); } for (const t of model.pics) { await breath(); g.renderer.initTexture(t); } await breath(); g.warm?.upload(model.geo); if (model.worn) { await breath(); g.warm?.upload(model.worn.geo); } await breath();
       const a = new Actor(model, spec, g.mats.uniforms, { shells: g.phone ? 4 : 9, ground: (x, z, y) => this.flat ? 0 : this.mode === 'grab' || this.aboard ? y : g.world.ground(x, z, y + .6)?.y ?? y, on: (n, d) => this.live && this.signal(n, d) }); a.solid = (q, r) => { const o = SOLID; o.x = q.x; o.y = q.y - .2; o.z = q.z; o.r = r; if (g.world.resolve(o, skim)) { q.x = o.x; q.z = o.z; } }; this.model = model; this.fig.add(a.root); await g.renderer.compileAsync?.(a.root, g.camera, g.scene).catch(() => {}); this.actor = a; g.mut?.wear(this, true); return a;
     })().catch(e => { console.warn('몬스터를 불러오지 못했습니다', this.id, e); this.failed = true; });
   }
   // 재질은 버리지 않는다. 버리면 셰이더까지 지워져 다음 몬스터가 나올 때 다시 만드느라 화면이 멈춘다
-  unload() { if (this.live || this.staged || !this.actor) return; const a = this.actor; a.wreck.dispose(); this.fig.remove(a.root); a.root.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); }); for (const t of this.model.maps) { t.image?.close?.(); t.dispose(); } this.actor = this.model = this.loading = null; }
+  unload() { if (this.live || this.staged || !this.actor) return; const a = this.actor; a.wreck.dispose(); this.fig.remove(a.root); a.root.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); }); for (const t of this.model.pics) { t.image?.close?.(); t.dispose(); } this.actor = this.model = this.loading = null; }
   get ready() { return !!this.actor; }
   get d() { const p = this.g.player.body; return hypot(this.body.x - p.x, this.body.z - p.z, (this.body.y - p.y) * 1.5); }
 

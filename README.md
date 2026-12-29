@@ -110,6 +110,7 @@
 | `js/data/sheep.js` | 찻잔의 임무(`MISSION`), 괘종시계의 준비 단계(`PREP`)와 톱니 자리(`GEAR`), 유인(`LURES`), 조절값(`TEA`, `LONGNECK`, `TICK`, `DRAG`). **임무와 퍼즐은 아직 임시**: 미션이 끝나면 `game.teacup.finish('id')`, `game.clock.finish('단계 id')`를 부르고 그 단계의 `temp`를 지운다 |
 | `js/play/apex.js` | 최종 단계에서만 하는 행동: 걸음의 박자, 새 감각, 공격, 자기 놀이기구를 지키는 버릇, 바뀐 점프스케어 |
 | `js/monsters/wreck.js` | 단계마다의 겉모습(`WRECK`: 찢어진 곳, 뒤틀린 관절, 걸음)과 맞은 순간의 몸 |
+| `monsters/rabbit_w.*`, `js/monsters/dangle.js` | 래빗이 변이한 뒤의 몸과, 거기에 매달려 흔들리는 부품(빠진 눈, 가면 조각, 톱니바퀴, 전선). 모양은 `tools/monsters/rabbit_w.h`에서 고치고 `python3 build.py ../../monsters rabbit_w`로 다시 굽는다. 뼈대가 원래 래빗과 같아 움직임을 그대로 쓴다. 변이는 통째로 바꾸지 않고 `model.js`의 `uShed`(머리, 팔, 다리, 몸통이 벗겨진 정도)를 따라 조각조각 벗겨지며 이어진다. 언제 벗겨지는지는 `wreck.js`의 `peel()`(2차 무렵 시작, 4차에서 끝) |
 | `js/play/realm.js` | 몬스터마다 지키는 놀이기구(`HOME`)와 전용 등장. 간격은 `REALM` |
 | `js/play/swarm.js` | 최종장의 집단 출현. 필요한 타격 수와 등장 간격은 `SWARM` |
 | `js/play/carouselhaunt.js` | 정상일 때의 이상 현상, 폐허의 사건 A~E, 말 사이의 토끼, 광대, 인형. 간격과 비중은 `UNREST`, `EVENTS` |
