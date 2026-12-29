@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Rig, Feet, Spring, clamp, mix, rnd, wrap, vec, drift, ease } from './rig.js';
 import { makeBody } from './model.js';
 import { Wreck } from './wreck.js';
-import { perform, release } from './morphosis.js';
+import { perform, plan, release } from './morphosis.js';
 const { hypot, atan2, min, max, exp, abs, sin, cos, floor, sign } = Math;
 // 눈을 뗀 사이에 바뀌는 자세: 몸 낮추기, 앞뒤 기울기, 좌우 기울기, 상체 비틀기, 고개 꺾기 (저마다의 body.stance배)
 const STANCE = [{ y: 0, x: 0, z: 0, t: 0, c: 0 }, { y: .9, x: .45, z: 0, t: .15, c: .3 }, { y: .1, x: -.14, z: .12, t: -.2, c: 1 }, { y: .25, x: .1, z: -.1, t: .75, c: -.4 }, { y: .5, x: .3, z: .08, t: -.5, c: -1.1 }], WALK = { w: { chase: 0 } }, RUN = { w: { chase: 1 } };
@@ -24,7 +24,7 @@ export class Actor {
     this.spec = spec; this.body = makeBody(model, uniforms, spec, { shells }); this.root = this.body.root; this.rig = new Rig(this.body); this.on = on ?? (() => {}); this.ground = ground ?? (() => 0); this.t = rnd(0, 50); this.w = { watch: 0, walk: 0, chase: 0, leave: 0, grab: 0, spot: 0 }; this.s = {}; this.springs = {}; this.hold = 0; this.R = { x: 0, y: 0, z: 0, yaw: 0, ground: this.ground }; this.v = { x: 0, z: 0 }; this.speed = 0; this.look = { yaw: 0, pitch: 0 }; this.tick = {}; this.mode = 'idle'; this.since = 0; this.dt = 0; this.B = { ...BODY, ...spec.body }; this.a = { f: 0, s: 0 }; this.turn = this.dyaw = this.creep = 0; this.st = { ...STANCE[0] }; this.twitch = 0; this.nod = 0;
     this.feet = new Feet(spec.feet, (i, f, sp) => this.on('step', { i, x: f.w.x, y: f.w.y, z: f.w.z, speed: sp, hand: !!f.hand })); this.wreck = new Wreck(this); this.spec.init?.(this);
   }
-  place(x, y, z, yaw) { Object.assign(this.R, { x, y, z, yaw }); this.last = { x, z }; this.v.x = this.v.z = 0; this.speed = this.turn = this.creep = this.a.f = this.a.s = 0; this.lastYaw = yaw; this.headYaw = yaw; this.st = { ...STANCE[0] }; for (const k in this.w) this.w[k] = 0; for (const s of Object.values(this.springs)) s.x = s.v = 0; this.feet.reset(this.R); this.rig.forget(); const q = this.wreck; q.limp = q.tremor = q.lying = q.spark = 0; q.tidy(); q.tip.identity(); this.spec.init?.(this); this.hold = 0; this.set('idle'); }
+  place(x, y, z, yaw) { this.flowed = null; Object.assign(this.R, { x, y, z, yaw }); this.last = { x, z }; this.v.x = this.v.z = 0; this.speed = this.turn = this.creep = this.a.f = this.a.s = 0; this.lastYaw = yaw; this.headYaw = yaw; this.st = { ...STANCE[0] }; for (const k in this.w) this.w[k] = 0; for (const s of Object.values(this.springs)) s.x = s.v = 0; this.feet.reset(this.R); this.rig.forget(); const q = this.wreck; q.limp = q.tremor = q.lying = q.spark = 0; q.tidy(); q.tip.identity(); this.spec.init?.(this); this.hold = 0; this.set('idle'); }
   set(mode) { if (mode === this.mode) return; this.was = this.mode; this.mode = mode; this.since = 0; this.spec.enter?.(this, mode); }
   // 털. 변이하며 겉이 벗겨지는 동안에는 두 몸의 털이 함께 보인다
   fuzz(on) { const b = this.body, k = this.wreck.bare ?? [0, 0]; if (b.coat) b.coat.visible = on && k[0] < 1; if (b.wool) b.wool.visible = on && k[1] > 0; }
@@ -42,18 +42,25 @@ export class Actor {
     if (this.since < .02 || dt > 0) for (const k in W) { const g = k === 'walk' ? clamp(this.speed / 1.2) : k === 'chase' && this.mode !== 'chase' ? (this.runK ?? 0) * clamp(this.speed / .8) : this.mode === k || (k === 'watch' && this.mode === 'spot') ? 1 : 0, sp = this.wreck.limp > .5 ? 6 : k === 'spot' ? this.mode === 'spot' ? 9 : 3 : this.spec.blend?.[k] ?? 3; W[k] = clamp(W[k] + Math.sign(g - W[k]) * min(abs(g - W[k]), dt * sp)); }
     R.size = this.grown(this.wreck.r); this.root.scale.setScalar(R.size); R.x = p.x; R.z = p.z; R.y += (p.y - R.y) * min(1, dt * 14); if (abs(p.y - R.y) > 1.2) R.y = p.y; R.yaw = p.yaw; this.s = { target, d, seen, light, stoop, cock, stare, charge, lash, peer }; this.s.tight = this.tight = (this.tight ?? 0) + (tight - (this.tight ?? 0)) * min(1, dt * 3); R.wide = mix(1, .62, this.tight); this.gait = this.stride(); this.wreck.tick(dt); if (this.wreck.limp > .25 || this.glue) { this.feet.reset(R); for (const f of this.feet.f) f.w.y = max(R.y, min(f.w.y, R.y + .3)); } else this.feet.update(dt, R, this.v, this.gait);
     this.body.skin.u.uTime.value = this.t; this.body.skin.u.uRain.value += (rain - this.body.skin.u.uRain.value) * min(1, dt * .3); this.fuzz(Actor.fur && !this.thin && d < 11);
-    // 끊어 움직이기: 정한 간격마다만 자세를 바꾼다
-    if (this.stop) return; const q = this.wreck.r, f = this.stutter || (this.spec.frames?.(this) ?? 0) || (q > 2.5 && this.wreck.limp < .1 && sin(this.t * 1.3) + sin(this.t * 2.9) > (q > 3.5 ? .1 : .8) ? 13 : 0); if (this.wreck.strips.length) this.wreck.late(dt); this.hold -= dt; if (f && this.hold > 0 && !this.scene) return void this.wreck.hang?.update(dt); this.hold = f ? rnd(.7, 1.3) / f : 0; this.pose(); this.wreck.hang?.update(dt);
+    // 끊어 움직이기: 정한 간격마다만 자세를 바꾼다. 새 몸을 따로 가진 래빗과 스타페이스는 관절의 움직임만으로 기괴함을 내므로 끊지 않는다
+    if (this.stop) return; const q = this.wreck.r, f = this.stutter || (this.spec.frames?.(this) ?? 0) || (q > 2.5 && !this.body.worn && this.wreck.limp < .1 && sin(this.t * 1.3) + sin(this.t * 2.9) > (q > 3.5 ? .1 : .8) ? 13 : 0); if (this.wreck.strips.length) this.wreck.late(dt); this.hold -= dt; if (f && this.hold > 0 && !this.scene) return void this.wreck.hang?.update(dt); this.hold = f ? rnd(.7, 1.3) / f : 0; this.pose(); this.wreck.hang?.update(dt);
   }
   grown(r) { const k = GROWN[this.spec.name], X = this.wreck.EX, v = X?.grow ? 1 + X.grow * ease(clamp(this.wreck.volt)) : 1; return k ? (1 + k * ease(clamp(r - 3))) * v : v; }
   // ── 진화 장면 ── puppet = { T, env }가 있는 동안은 morphosis.js가 시각 T의 자세를 정한다. dt는 매달린 것이 흔들리는 데만 쓴다
   play(dt, p) {
-    const R = this.R, q = this.puppet; Object.assign(R, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }); this.last = { x: p.x, z: p.z }; this.lastYaw = p.yaw; this.since += dt; this.body.skin.u.uTime.value = q.T; this.fuzz(Actor.fur && !this.thin); perform(this, q.T, q.env, dt); this.finish(dt); if (this.wreck.tal) { this.wreck.tal.acc += max(0, dt); this.limbs4(); } if (this.wreck.strips.length && dt >= 0) this.wreck.late(dt); this.wreck.hang?.update(max(0, dt)); this.root.updateMatrixWorld();
+    const R = this.R, q = this.puppet; Object.assign(R, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }); this.last = { x: p.x, z: p.z }; this.lastYaw = p.yaw; this.since += dt; this.body.skin.u.uTime.value = q.T; this.fuzz(Actor.fur && !this.thin); perform(this, q.T, q.env, dt); this.suppleAct(q, dt); this.finish(dt); if (this.wreck.tal) { this.wreck.tal.acc += max(0, dt); this.limbs4(); } if (this.wreck.strips.length && dt >= 0) this.wreck.late(dt); this.wreck.hang?.update(max(0, dt)); this.root.updateMatrixWorld();
   }
+  // 관절이 한 프레임에 튀지 않게 잇는다. 뼈마다 바로 앞 자세에서 이어서 돌고, 도는 빠르기에 한계(top, 초당 라디안)가 있다. soft = 따라붙는 빠르기
+  supple(dt, soft, top) {
+    const g = this.rig, S = this.flowed; if (!S || dt <= 0) { this.flowed = g.list.map(b => ({ q: b.q.clone(), a: b.add.clone(), k: b.k })); return; }
+    const w = 1 - exp(-dt * soft); g.list.forEach((b, i) => { const s = S[i], d = s.q.angleTo(b.q), k = d > 1e-4 ? min(w, top * dt / d) : 1; s.q.slerp(b.q, k); s.a.lerp(b.add, w); s.k = mix(s.k, b.k, w); b.q.copy(s.q); b.add.copy(s.a); b.k = s.k; }); g.fk();
+  }
+  // 변이 장면. 시각을 건너뛰면(관찰 화면) 새로 시작한다
+  suppleAct(q, dt) { const P = plan(q.env.score ?? this.spec.name), was = this.flowT; this.flowT = q.T; if (!P.S.flow || dt <= 0 || was === undefined || q.T < was - 1e-4 || q.T - was > .25) this.flowed = null; if (P.S.flow) this.supple(dt, mix(48, 19, clamp(q.T / P.len.hit)), 11); }
   // 지금 자세를 기억했다가 sec초 동안 다음 자세로 잇는다. 모델이 갑자기 다른 자세로 튀지 않게 한다
   blend(sec) { this.fade = { len: sec, left: sec, S: this.rig.list.map(b => ({ q: b.q.clone(), a: b.add.clone(), k: b.k })), y: this.root.position.y }; }
   finish(dt) { const g = this.rig, F = this.fade; if (F) { F.left -= dt; const w = ease(clamp(F.left / F.len)); if (w <= 0) this.fade = null; else { g.list.forEach((b, i) => { const s = F.S[i]; b.q.slerp(s.q, w); b.add.lerp(s.a, w); b.k = mix(b.k, s.k, w); }); g.fk(); } } g.commit(); this.seat(); }
-  act(env) { this.blend(.16); this.sway?.reset(); this.puppet = { T: 0, env: env ?? {} }; }
+  act(env) { this.flowed = null; this.blend(.16); this.sway?.reset(); this.puppet = { T: 0, env: env ?? {} }; }
   rest(sec = .6) { this.blend(sec); this.puppet = null; release(this); this.last = null; this.hold = 0; }
   // 걷기와 달리기의 걸음을 이어서 섞는다. 빠를수록 보폭이 길어진다
   stride() {
@@ -73,7 +80,7 @@ export class Actor {
     const tw = this.jerk('fg', [1.2, 5], () => rnd(-1, 1), 18); B.fingers.forEach((n, i) => { if (g.b[n]) g.rot(n, (drift(t * 1.9, i * 4 + 2) * .14 + (i ? tw : -tw) * .1) * B.live * k); }); g.fk();
     const h = vec(0, 0, 1).applyQuaternion(g.b[B.head].Q); if (hypot(h.x, h.z) > .35) this.headYaw = wrap(atan2(h.x, h.z) + this.R.yaw - (this.whirl ?? 0)); // 실제로 얼굴이 향한 쪽. 두뇌의 시야가 이것을 쓴다
   }
-  pose() { const g = this.rig, R = this.R; g.ease = 1 - exp(-this.dt * 9); g.begin(); if (!this.scene) { this.heave(g); this.wreck.pre(g); } this.spec.pose(this, g, this.w); if (!this.scene) { this.tail(g); this.wreck.post(g); } if (this.w.spot > .001) { if (this.mode === 'spot') this.jolt = this.since; this.spec.spot?.(this, g, ease(this.w.spot), this.jolt ?? 0); g.fk(); } if (this.scene) { this.scene(this, g); g.fk(); } if (this.debut && !this.scene) this.debut.apply(this, g); if (this.smear > 0 && !this.scene) { strewn(this, .6); const k = 1 - this.smear; for (const n in this.parts) this.parts[n].k = k; this.slid = 1; } else if (this.slid) { this.slid = 0; this.parts = null; } if (this.parts || this.body.skin.u.uRip.value) this.body.skin.u.uRip.value = this.parts ? 3.4 * (this.R.size ?? 1) ** 2 : 0; if (this.parts || this.strain) lay(this, g); this.finish(this.dt); this.limbs4(); }
+  pose() { const g = this.rig, R = this.R; g.ease = 1 - exp(-this.dt * 9); g.begin(); if (!this.scene) { this.heave(g); this.wreck.pre(g); } this.spec.pose(this, g, this.w); if (!this.scene) { this.tail(g); this.wreck.post(g); } if (this.w.spot > .001) { if (this.mode === 'spot') this.jolt = this.since; this.spec.spot?.(this, g, ease(this.w.spot), this.jolt ?? 0); g.fk(); } if (this.scene) { this.scene(this, g); g.fk(); } if (this.debut && !this.scene) this.debut.apply(this, g); if (this.smear > 0 && !this.scene) { strewn(this, .6); const k = 1 - this.smear; for (const n in this.parts) this.parts[n].k = k; this.slid = 1; } else if (this.slid) { this.slid = 0; this.parts = null; } if (this.parts || this.body.skin.u.uRip.value) this.body.skin.u.uRip.value = this.parts ? 3.4 * (this.R.size ?? 1) ** 2 : 0; if (this.parts || this.strain) lay(this, g); if (this.body.worn && this.wreck.r > 1.2 && !this.scene && !this.debut && this.w.grab < .01) this.supple(this.dt, 60, 13); else this.flowed = null; this.finish(this.dt); this.limbs4(); }
   // 등에서 땅을 짚는 네 갈고리 (talons.js). 몸의 자세가 정해진 뒤에 맞춘다
   limbs4() { const W = this.wreck, T = W.tal; if (!T) return; if (this.scene || !W.scrap && W.volt < .05 && !T.L.some(l => l.stick)) return T.hide(); this.root.updateMatrixWorld(); T.step(W.volt >= .05 ? 1 : 0); }
   // 쓰러지거나 날아갈 때는 몸 가운데를 축으로 통째로 기운다. 누우면 등이 바닥에 닿는 높이가 된다

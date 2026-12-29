@@ -112,6 +112,8 @@
 | `js/monsters/wreck.js` | 단계마다의 겉모습(`WRECK`: 찢어진 곳, 뒤틀린 관절, 걸음)과 맞은 순간의 몸 |
 | `monsters/rabbit_w.*`, `js/monsters/dangle.js` | 래빗이 변이한 뒤의 몸과, 거기에 매달려 흔들리는 부품(빠진 눈, 가면 조각, 톱니바퀴, 전선). 모양은 `tools/monsters/rabbit_w.h`에서 고치고 `python3 build.py ../../monsters rabbit_w`로 다시 굽는다. 뼈대가 원래 래빗과 같아 움직임을 그대로 쓴다. 변이는 통째로 바꾸지 않고 `model.js`의 `uShed`(머리, 팔, 다리, 몸통이 벗겨진 정도)를 따라 조각조각 벗겨지며 이어진다. 언제 벗겨지는지는 `wreck.js`의 `peel()`(2차 무렵 시작, 4차에서 끝) |
 | `monsters/star_w.*` | 스타페이스가 추락해 변이한 몸. 모양은 `tools/monsters/star_w.h`에서 고치고 `python3 build.py ../../monsters star_w`로 다시 굽는다. 별의 다섯 뿔은 `horns()`에서 하나씩 꺾는다. 망가진 뒤 머리가 한 바퀴 도는 간격과 빠르기는 `js/monsters/star.js`의 `a.spin`, 발견했을 때의 회전은 `spot`, 꺾인 팔과 목은 `wreck.js`의 `WRECK.star` |
+| `tools/monsters/match.py` | 래빗과 스타페이스의 원래 몸과 변이한 몸을 점마다 짝지어 `monsters/*.json`에 적는다. 변이 중에 두 몸이 같은 길로 함께 휘게 하는 자료이므로, 두 몸이 바뀌면 `split.py` 뒤에 `python3 tools/monsters/match.py monsters`를 꼭 다시 돌린다 |
+| `js/monsters/morphosis.js`의 `flow` | 이어지는 변이(래빗, 래빗 감전, 스타페이스, 스타페이스 추락). 불을 끄지 않고 낮추기만 하며, 부위마다 시작을 겹쳐 놓는다. 뼈가 한 프레임에 튀지 않게 하는 제한은 `actor.js`의 `supple` |
 | `js/play/realm.js` | 몬스터마다 지키는 놀이기구(`HOME`)와 전용 등장. 간격은 `REALM` |
 | `js/play/swarm.js` | 최종장의 집단 출현. 필요한 타격 수와 등장 간격은 `SWARM` |
 | `js/play/carouselhaunt.js` | 정상일 때의 이상 현상, 폐허의 사건 A~E, 말 사이의 토끼, 광대, 인형. 간격과 비중은 `UNREST`, `EVENTS` |

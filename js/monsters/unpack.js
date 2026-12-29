@@ -1,5 +1,5 @@
 // 몬스터 모양 파일을 게임 화면과 따로(워커에서) 읽고 푼다. 몇 MB의 글자를 숫자로 바꾸는 동안 게임이 멈추지 않는다
-const ARRAY = { i8: Int8Array, u8: Uint8Array, f32: Float32Array };
+const ARRAY = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, f32: Float32Array };
 export async function unpack(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const g = await r.json(), attrs = {}, move = [];
   for (const [name, a] of Object.entries(g.attrs)) { const d = new ARRAY[a.type](a.data.length); for (let i = 0; i < d.length; i++) d[i] = a.data[i] * a.scale; attrs[name] = { data: d, size: a.size, norm: a.norm }; move.push(d.buffer); }

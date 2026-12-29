@@ -47,10 +47,21 @@ float ripped(vec3 p, float f){ float k = -1.; for (int i = 0; i < 6; i++) { vec3
 float severed(vec3 p, float f){ float k = -1.; for (int i = 0; i < 2; i++) if (uCut[i].w > .001) k = max(k, 1. - length(p - uCut[i].xyz) / uCut[i].w - f * .9); return k; }`;
 // uRip = 솔기가 뜯긴 몸: 떨어져 나간 부품과 몸통 사이에서 원래보다 크게 늘어난 천은 그리지 않는다. 부품이 다시 붙으면 저절로 메워진다 (pieces.js)
 const RIP = `uniform float uRip; bool torn(vec3 r, vec3 w){ if (uRip < .5) return false; vec3 a = dFdx(r), b = dFdy(r), c = dFdx(w), d = dFdy(w); float aa = dot(a, a), bb = dot(b, b), ab = dot(a, b), D = max(aa * bb - ab * ab, 1e-7 * aa * bb + 1e-30), cd = dot(c, d), T = (dot(c, c) * bb - 2. * cd * ab + dot(d, d) * aa) / D, k = .5 * (T + sqrt(max(0., T * T - 4. * (dot(c, c) * dot(d, d) - cd * cd) / D))); return k > uRip; }`;
-// uShed = 겉이 벗겨진 정도 (머리, 팔, 다리, 몸통). 원래 몸은 벗겨진 자리를 그리지 않고, 변이한 몸(uSide = 1)은 바로 그 자리만 그린다. 두 몸은 같은 뼈로 움직이므로 조각조각 뜯겨 나가며 이어서 바뀐다
-const SHED = `uniform vec4 uShed; uniform float uSide;
-float shed(vec3 p){ float x = abs(p.x), a = mix(.4, .22, smoothstep(.9, 1.3, p.y)), h = smoothstep(1.8, 1.88, p.y), m = smoothstep(a, a + .08, x) * (1. - h), l = smoothstep(1.04, .92, p.y), k = mix(mix(mix(uShed.w, uShed.z, l), uShed.y, m), uShed.x, h); return k * 1.3 - .15 - mn(p * 6.) * .7 - mn(p * 21.) * .3; }`;
-const PEEL = 'if (uSide > .5) { if (min(min(uShed.x, uShed.y), min(uShed.z, uShed.w)) < 1. && shed(vRest) <= 0.) discard; } else if (uShed.x + uShed.y + uShed.z + uShed.w > 0.) { float sk = shed(vRest); if (sk > 0.) discard; ';
+// uShed = 부위마다 변이가 나아간 정도 (머리, 팔, 다리, 몸통. 0~1). 뼈가 같은 두 몸이 같은 길을 따라 함께 휘어진다:
+//   원래 몸(uSide = 0)은 제 모양에서 새 몸의 모양으로 찌그러지고, 새 몸(uSide = 1)은 원래 몸의 모양에서 제 모양으로 펴진다. 꼭짓점마다 옮겨 갈 거리(turn)는 tools/monsters/match.py가 구워 둔다
+//   휘어지는 도중에 겉이 갈라져 찢기고, 찢긴 틈으로 바로 그 자리에 있던 새 몸이 드러난다. 두 몸이 같은 자리에 겹쳐 있으므로 튀어나오거나 사라지는 순간이 없다. 새 몸의 색도 원래 몸의 색(was)에서 이어진다
+const PART = `uniform vec4 uShed; uniform float uSide;
+float partly(vec3 p){ float x = abs(p.x), a = mix(.4, .22, smoothstep(.9, 1.3, p.y)), h = smoothstep(1.76, 1.94, p.y), m = smoothstep(a - .04, a + .1, x) * (1. - h), l = smoothstep(1.1, .86, p.y); return mix(mix(mix(uShed.w, uShed.z, l), uShed.y, m), uShed.x, h); }`;
+const SHED = PART + `
+float shed(vec3 p){ return smoothstep(.14, 1., partly(p)) * 1.32 - .16 - mn(p * 6.) * .7 - mn(p * 21.) * .3; }`;
+const TURN = `attribute vec4 turn, turnN, was; varying vec4 vWas; varying vec3 vShed; ` + SHED + `
+float turnAt(vec3 p){ float k = clamp((partly(p) - mn(p * 2.6 + 4.) * .2) / .8, 0., 1.); return mix(k, k * k * (3. - 2. * k), .6); }
+vec3 turned(vec3 from, float k){ vec3 to = position + turn.xyz * 1e-4; return uSide > .5 ? mix(to, from, k) : mix(from, to, k); }
+bool turning(){ return uSide > .5 ? min(min(uShed.x, uShed.y), min(uShed.z, uShed.w)) < 1. : uShed.x + uShed.y + uShed.z + uShed.w > 0.; }`;
+// 찢긴 가장자리는 겉껍질이 말리듯 바깥으로 조금 들린다
+const BEND = `vShed = position; vWas = vec4(0.); if (turning()) { if (uSide > .5) vShed += turn.xyz * 1e-4; float tk = turnAt(vShed), sk = shed(vShed); transformed = turned(transformed, tk); if (uSide > .5) vWas = vec4(was.rgb * was.rgb, was.a * (1. - smoothstep(.3, .95, tk))); else transformed += turnN.xyz * .022 * smoothstep(-.16, 0., sk) * (1. - tk * .5); }`;
+const TURNED = `if (turning()) { vec3 q = uSide > .5 ? position + turn.xyz * 1e-4 : position; float tk = turnAt(q); vec3 n1 = mix(uSide > .5 ? turnN.xyz : objectNormal, uSide > .5 ? objectNormal : turnN.xyz, tk); if (dot(n1, n1) > 1e-4) objectNormal = normalize(n1); }`;
+const PEEL = 'if (uSide > .5) { if (min(min(uShed.x, uShed.y), min(uShed.z, uShed.w)) < 1. && shed(vShed) <= 0.) discard; } else if (uShed.x + uShed.y + uShed.z + uShed.w > 0.) { float sk = shed(vShed); if (sk > 0.) discard; ';
 export class Morph {
   constructor() { this.u = { uWarp: { value: Array.from({ length: 28 }, () => new THREE.Vector3()) }, uMouth: { value: new THREE.Vector4(0, 0, 1, 99) }, uJaw: { value: new THREE.Vector4(0, .3, 0, 0) }, uDent: { value: new THREE.Vector4(0, 0, 1, 1) }, uRip: { value: 0 }, uShed: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 0 } }; this.base = null; for (let i = 4; i < 7; i++) this.none(i); this.reset(); }
   none(i) { const W = this.u.uWarp.value; W[i * 4].set(0, -99, 0); W[i * 4 + 1].set(1, 1, 1); W[i * 4 + 2].set(0, 0, 0); W[i * 4 + 3].set(0, 0, 0); }
@@ -77,27 +88,28 @@ export class Skin {
   body(maps, u = this.u) {
     const m = new THREE.MeshStandardMaterial({ map: maps[0], normalMap: maps[1], normalScale: new THREE.Vector2(1.15, -1.15), aoMap: maps[2], roughnessMap: maps[2], metalnessMap: maps[2], roughness: 1, metalness: 1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', HEAD_V + MORPH).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BENT).replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uJaw.w + uDent.x > 0.) transformed = morph(position);').replace('#include <project_vertex>', '#include <project_vertex>\n' + REST);
+      s.vertexShader = s.vertexShader.replace('#include <common>', HEAD_V + MORPH + NOISE + TURN).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + BENT + TURNED).replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uJaw.w + uDent.x > 0.) transformed = morph(position);\n' + BEND).replace('#include <project_vertex>', '#include <project_vertex>\n' + REST);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform highp sampler2DArray texN; uniform float uTime, uRain, uGrain, uTile, uLayer, uShine, uBlack, uFresh, uNeck; uniform vec3 uClean; uniform vec4 uEye[2]; uniform vec3 uShineColor; varying vec3 vRest, vRestN, vW; ${NOISE}
+varying vec3 vShed; varying vec4 vWas; uniform highp sampler2DArray texN; uniform float uTime, uRain, uGrain, uTile, uLayer, uShine, uBlack, uFresh, uNeck; uniform vec3 uClean; uniform vec4 uEye[2]; uniform vec3 uShineColor; varying vec3 vRest, vRestN, vW; ${NOISE}
 ${RIP}
 ${SHED}
 ${TORN}
 vec4 grainAt(vec3 p, vec3 n){ vec3 w = pow(abs(n), vec3(5.)); w /= w.x + w.y + w.z; return texture(texN, vec3(p.zy, uLayer)) * w.x + texture(texN, vec3(p.xz, uLayer)) * w.y + texture(texN, vec3(p.xy, uLayer)) * w.z; }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
-if (torn(vRest, vW)) discard; ${PEEL} diffuseColor.rgb *= .25 + .75 * smoothstep(0., .07, -sk); } if (uFresh > .5 && vRest.y > uNeck) discard; diffuseColor.rgb = mix(diffuseColor.rgb, uClean * (.42 + 1.5 * sqrt(dot(diffuseColor.rgb, vec3(.33)))), uFresh);
+float edge = 1.; if (torn(vRest, vW)) discard; ${PEEL} edge = smoothstep(0., .07, -sk); diffuseColor.rgb *= .25 + .75 * edge; } if (vWas.a > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, vWas.rgb, vWas.a); if (uFresh > .5 && vRest.y > uNeck) discard; diffuseColor.rgb = mix(diffuseColor.rgb, uClean * (.42 + 1.5 * sqrt(dot(diffuseColor.rgb, vec3(.33)))), uFresh);
 vec4 gr = grainAt(vRest * uTile, vRestN); float near = smoothstep(9., 1.2, length(vViewPosition)), up = clamp(normalize(vWorldN()).y, 0., 1.); diffuseColor.rgb *= mix(1., .62 + gr.a * .76, uGrain * near);
 float run = uRain * smoothstep(.56, .74, mn(vec3(vRest.x * 38., vRest.y * 5. + uTime * .55, vRest.z * 38.))) * .55, wet = uRain * (.32 + up * .5) + run; float pit = smoothstep(.0012, .006, dot(diffuseColor.rgb, vec3(.33))); wet *= pit; diffuseColor.rgb *= 1. - min(.42, wet * .34);
 float fray = uCrack > 0. ? frayed(vRest) : 0., rip = uCrack > 0. ? ripped(vRest, fray) : -1.; if (uCrack > 0.) { if (severed(vRest, fray) > 0.) discard; float open = smoothstep(0., .05, rip), lip = smoothstep(-.14, -.01, rip) * (1. - open);
 vec3 inner = mix(vec3(.012, .007, .007), vec3(.3, .25, .17), smoothstep(.52, .78, mn(vRest * 31.)) * .5 * (1. - smoothstep(.1, .5, rip))); diffuseColor.rgb = mix(mix(diffuseColor.rgb, diffuseColor.rgb * .5 + vec3(.1, .085, .06) * mn(vRest * 90.), lip), inner, open);
 float vein = abs(mn(vRest * 10. + 3.) - .5) + abs(mn(vRest * 21. + 8.) - .5) * .4; diffuseColor.rgb *= 1. - .92 * smoothstep(.055 * uCrack, .012 * uCrack, vein) * min(1., uCrack); diffuseColor.rgb *= 1. - uSoot * .82 * smoothstep(.36, .7, mn(vRest * 3.6 + 5.)); }
-if (!gl_FrontFacing) diffuseColor.rgb *= .1; diffuseColor.rgb *= 1. - uBlack;`)
+if (!gl_FrontFacing) { diffuseColor.rgb *= .1; float all = dot(uShed, vec4(1.)); if (all > 0. && all < 4.) { diffuseColor.rgb *= .35; edge = 0.; } } diffuseColor.rgb *= 1. - uBlack;`)
         .replace('void main() {', `vec3 vWorldN(){ return cross(dFdx(vW), dFdy(vW)); }
 void main() {`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1. - min(.55, wet * .5)) + (gr.b - .6) * .25 * uGrain * near, .05, 1.);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vWas.a > 0.) { roughnessFactor = mix(roughnessFactor, .92, vWas.a); metalnessFactor *= 1. - vWas.a; }')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 dN = vec3((gr.xy * 2. - 1.) * uGrain * near * .85, 0.); vec3 tA = normalize(cross(normal, vec3(.13, 1., .21))), tB = cross(normal, tA); normal = normalize(normal + tA * dN.x + tB * dN.y); }`)
-        .replace('#include <lights_fragment_begin>', 'if (pit < 1.) { material.specularColor *= pit; material.roughness = mix(1., material.roughness, pit); }\n#include <lights_fragment_begin>').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        .replace('#include <lights_fragment_begin>', 'if (pit < 1.) { material.specularColor *= pit; if (dot(uShed, vec4(1.)) > 0.) material.specularF90 *= pit; material.roughness = mix(1., material.roughness, pit); }\nif (edge < 1.) { material.specularColor *= edge; material.specularF90 *= edge; material.roughness = mix(1., material.roughness, edge); }\n#include <lights_fragment_begin>').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (uShine > 0.) for (int i = 0; i < 2; i++) { float e = smoothstep(uEye[i].w, uEye[i].w * .86, distance(vRest, uEye[i].xyz)); totalEmissiveRadiance += uShineColor * e * uShine * smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.6))); }
 if (uSpark > 0.) { float z = abs(mn(vRest * 7. + vec3(uTime * 13., uTime * 31., floor(uTime * 22.) * 3.7)) - .5); totalEmissiveRadiance += vec3(.42, .66, 1.) * smoothstep(.02, .002, z) * smoothstep(.45, .7, mn(vRest * 3. + uTime * 5.)) * uSpark * (1.4 + 2.6 * mh(vec3(floor(uTime * 26.), 1., 2.))); }
 if (uHot > 0.) totalEmissiveRadiance += vec3(.6, .16, .035) * smoothstep(-.02, .12, rip) * (.25 + 1.1 * smoothstep(.3, .75, mn(vRest * 9.)) * mn(vRest * 23. + 4.)) * uHot * (.5 + .5 * sin(uTime * 3. + vRest.y * 8.));
@@ -108,16 +120,16 @@ if (uGlow > 0.) { float v = abs(mn(vRest * 10. + 3.) - .5) + abs(mn(vRest * 21. 
   coat(maps, u = this.u) {
     const m = new THREE.MeshStandardMaterial({ map: maps[0], roughness: .72, metalness: 0 });
     m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', HEAD_V + MORPH + '\nattribute vec4 fur; attribute float shell; uniform float uFur; varying float vH; varying float vL;').replace('#include <begin_vertex>', `vec3 transformed = (uJaw.w + uDent.x > 0. ? morph(position) : position) + (normal + vec3(0., -.75, 0.) * shell) * fur.x * .05 * uFur * shell; vH = shell; vL = fur.x;`).replace('#include <project_vertex>', '#include <project_vertex>\n' + REST);
+      s.vertexShader = s.vertexShader.replace('#include <common>', HEAD_V + MORPH + NOISE + TURN + '\nattribute vec4 fur; attribute float shell; uniform float uFur; varying float vH; varying float vL;').replace('#include <begin_vertex>', `vec3 transformed = uJaw.w + uDent.x > 0. ? morph(position) : position; ${BEND} transformed += (normal + vec3(0., -.75, 0.) * shell) * fur.x * .05 * uFur * shell; vH = shell; vL = fur.x;`).replace('#include <project_vertex>', '#include <project_vertex>\n' + REST);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest, vRestN, vW; varying float vH, vL; uniform float uRain, uBlack, uFresh, uNeck; uniform vec3 uClean; ${NOISE}
+varying vec3 vRest, vRestN, vW, vShed; varying float vH, vL; uniform float uRain, uBlack, uFresh, uNeck; uniform vec3 uClean; ${NOISE}
 ${SHED}
 ${TORN}`).replace('#include <map_fragment>', `#include <map_fragment>
 ${PEEL} } if (uCrack > 0.) { float f = frayed(vRest); if (ripped(vRest, f) > -.05 || severed(vRest, f) > 0.) discard; } if (vL < .04 || uFresh > .5 && vRest.y > uNeck) discard; diffuseColor.rgb = mix(diffuseColor.rgb, uClean * (.42 + 1.5 * sqrt(dot(diffuseColor.rgb, vec3(.33)))), uFresh); vec3 clump = vec3(mn(vRest * 46.), mn(vRest * 46. + 7.), mn(vRest * 46. + 15.)) - .5, q = vRest * 430. + clump * vH * 7.; vec3 cell = floor(q), f = fract(q) - .5; float h = mh(cell), tuft = mn(vRest * 60.); if (vH > (.35 + .65 * h) * (.45 + .75 * tuft) || length(f) > .78 - .42 * vH) discard;
 diffuseColor.rgb *= mix(.42, 1.32, vH) * mix(.78, 1.18, h) * (1. - uRain * .22) * (1. - uSoot * .6) * (1. - uBlack);`);
     }; m.customProgramCacheKey = () => 'monsterfur'; return m;
   }
-  shade(u = this.morph.u) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vW;\n' + MORPH).replace('#include <project_vertex>', '#include <project_vertex>\nvRest = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uJaw.w + uDent.x > 0.) transformed = morph(position);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vW;\n' + NOISE + '\n' + RIP + '\n' + SHED).replace('#include <map_fragment>', '#include <map_fragment>\nif (torn(vRest, vW)) discard; ' + PEEL + '}'); }; m.customProgramCacheKey = () => 'monstershade'; return m; }
+  shade(u = this.morph.u) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vW;\n' + MORPH + NOISE + TURN).replace('#include <project_vertex>', '#include <project_vertex>\nvRest = position; vW = (modelMatrix * vec4(transformed, 1.)).xyz;').replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uJaw.w + uDent.x > 0.) transformed = morph(position);\n' + BEND); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest, vW, vShed;\n' + NOISE + '\n' + RIP + '\n' + SHED).replace('#include <map_fragment>', '#include <map_fragment>\nif (torn(vRest, vW)) discard; ' + PEEL + '}'); }; m.customProgramCacheKey = () => 'monstershade'; return m; }
 }
 
 // 화면에 놓을 수 있는 한 마리를 만든다

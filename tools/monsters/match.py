@@ -1,0 +1,96 @@
+"""변이 전의 몸과 변이한 몸을 잇는다: 두 모델의 꼭짓점마다 '상대의 몸에서 어디에 해당하는지'를 찾아 모양 파일에 적어 둔다.
+변이할 때 원래 몸은 이 길을 따라 새 몸의 모양으로 휘어지고, 새 몸은 원래 몸의 모양에서 시작해 제 모양으로 펴진다 (js/monsters/model.js의 TURN).
+  turn  = 꼭짓점이 옮겨 갈 거리(기준 자세), turnN = 그 자리의 면 방향, was = 그 자리에 있던 원래 몸의 색
+사용: python3 match.py ../../monsters   (split.py로 모양 파일을 만든 다음에 부른다. 여러 번 불러도 같다)"""
+import json, sys, numpy as np
+from scipy.interpolate import RBFInterpolator
+from scipy.spatial import cKDTree
+from scipy import sparse
+from PIL import Image
+root = sys.argv[1]; A = lambda *v: np.array(v, float)
+rx = lambda p, a: np.stack([p[..., 0], p[..., 1] * np.cos(a) - p[..., 2] * np.sin(a), p[..., 1] * np.sin(a) + p[..., 2] * np.cos(a)], -1)
+
+def limbs(P, Q, side):  # 두 몸에서 같은 자리. P = 원래, Q = 변이
+    return [(np.array(p) * [side, 1, 1], np.array(q) * [side, 1, 1]) for p, q in zip(P, Q)]
+def line(a, b, n): a, b = np.array(a, float), np.array(b, float); return [a + (b - a) * i / (n - 1) for i in range(n)]
+def along(C, n):  # 꺾은선을 같은 간격으로
+    C = np.array(C, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; t = np.linspace(0, d[-1], n); return np.stack([np.interp(t, d, C[:, k]) for k in range(3)], 1)
+
+def star():
+    L = []; C = A(0, 2.36, .1); up = lambda m: rx(np.array(m, float), -.06) + C
+    H = [[(.0,.24,.0),(.03,.47,.03),(-.01,.585,.17),(-.13,.45,.36)], [(.23,.06,-.03),(.42,.11,-.05),(.5,.13,-.07),(.6,.16,-.05)], [(.15,-.2,0),(.31,-.43,0),(.36,-.64,-.05),(.53,-.82,.04)], [(-.15,-.2,0),(-.27,-.36,.05),(-.22,-.45,.15),(-.09,-.42,.25)], [(-.23,.06,0),(-.49,.13,-.05),(-.71,.31,-.14),(-.75,.62,-.06)]]
+    for i, h in enumerate(H):
+        a = i * 2 * np.pi / 5; q = along(h, 6); end = .5 if i == 1 else .66
+        for r, v in zip(np.linspace(.24, end, 6), q): L.append((up((r * np.sin(a), r * np.cos(a), .015)), up(v)))
+    L += [(up((-.15, .02, .1)), up((-.175, .035, .225))), (up((.16, .035, .1)), up((.15, .115, .035))), (up((0, .1, .13)), up((0, .1, .13))), (up((0, .02, -.1)), up((0, .02, -.1)))]
+    for x in (-.2, -.1, 0, .1, .2): L.append((up((x, -.155 + 1.1 * x * x, .1)), up((x, -.165 - .42 * x + .7 * x * x, .1))))
+    B = [(0, 1.05, 0), (0, 1.24, .02), (0, 1.5, -.02), (0, 1.72, -.035), (0, 1.84, -.03)], [(0, 1.03, 0), (.055, 1.2, .03), (-.05, 1.42, -.03), (-.02, 1.62, -.02), (.03, 1.78, -.035)]; L += list(zip(map(np.array, B[0]), map(np.array, B[1]))); L += [(A(-.2, .9, 0), A(-.2, .72, 0)), (A(.2, .9, 0), A(.17, .95, 0)), (A(0, 2.1, 0), A(0, 2.1, 0)), (A(0, 1.95, -.02), A(0, 1.95, -.02))]
+    arm = {-1: [(-.205,1.8,-.03),(-.42,1.29,-.09),(-.54,.79,.02)], 1: [(.205,1.7,-.03),(.42,1.24,-.07),(.57,.68,.03)]}
+    FL = [[(-.045,-.12,0),(-.13,-.2,-.03),(-.11,-.33,.06)], [(-.016,-.13,0),(-.03,-.3,.03),(0,-.5,.1)], [(.014,-.13,0),(.03,-.19,0),(.035,-.215,-.005)], [(.042,-.12,0),(.1,-.24,.02),(.05,-.36,.12)]]
+    FR = [[(-.045,-.12,0),(-.09,-.29,.04),(-.03,-.45,.14)], [(-.014,-.13,0),(-.02,-.25,-.05),(-.02,-.27,-.2)], [(.016,-.13,0),(.05,-.33,.05),(.04,-.56,.15)], [(.045,-.12,0),(.14,-.19,.03),(.19,-.31,.1)]]
+    for s, F in ((-1, FL), (1, FR)):
+        a, e, w = map(np.array, arm[s]); m = (e + w) / 2 + (A(-.06, .02, -.05) if s < 0 else A(.045, 0, .03)); L += [(a, a), ((a + e) / 2, (a + e) / 2), (e, e), ((e + w) / 2, m), (w, w)]
+        for i, f in enumerate(F):
+            o = (i - 1.5) * .025; mid = i in (1, 2); K = [(o, -.12, 0), (o * 1.5, -.24 - .02 * mid, .012), (o * 1.45, -.36 - .035 * mid, .045)]; L += [(w + np.array(k), w + np.array(q)) for k, q in zip(K, f)]
+        k, n = A(s * .115, .6, .03), A(s * .12, .14, -.02); L += [(A(s * .09, 1.06, 0),) * 2, (k, k), ((k + n) / 2, (k + n) / 2 + (A(-.055, 0, .04) if s < 0 else A(-.03, 0, -.045))), (n, n)]
+        L.append((A(s * .19, .07, .28), A(-.27, .1, .26) if s < 0 else A(.19, .03, .3)))
+    return L
+def rabbit():
+    L = []; eL = [(-.13,2.3,-.02),(-.19,2.6,-.05),(-.2,2.95,-.09),(-.26,3.3,-.08),(-.36,3.56,-.02)]; eR = [(.14,2.3,-.02),(.23,2.62,-.04),(.33,2.86,0),(.49,2.72,.1),(.55,2.42,.17)]
+    wL = [(-.13,2.28,-.02),(-.2,2.62,-.07),(-.15,2.98,-.03),(-.31,3.32,-.1),(-.2,3.66,-.02),(-.43,3.98,.1)]; wR = [(.14,2.3,-.02),(.22,2.6,-.04),(.33,2.84,0),(.5,2.74,.1),(.56,2.42,.18)]
+    for a, b in ((eL, wL), (eR, wR)): L += list(zip(along(a, 9), along(b, 9)))
+    L += [(A(-.145,2.175,.245), A(-.17,2.185,.325)), (A(.15,2.155,.235), A(.15,2.15,.2)), (A(0,2.045,.385), A(-.005,2.055,.395)), (A(0,2.12,-.3), A(0,2.12,-.3)), (A(0,2.42,0), A(0,2.42,0)), (A(-.33,2.1,0),) * 2, (A(.33,2.1,0),) * 2]
+    for x in (-.26, -.13, 0, .13, .26): y = 1.905 + 1.35 * x * x; z = .37 - 1.7 * x * x; L += [(A(x, y + .03, z), A(x, y + .035, z)), (A(x * .85, y - .05, z - .01), A(x * .7, 1.7 + 1.6 * x * x, z))]
+    for p in [(0,1,0),(0,1.24,.05),(0,1.5,0),(0,1.68,-.03),(0,1.84,0),(.2,1.2,0),(-.2,1.2,0),(0,1.2,.25),(0,1.2,-.2)]: L.append((np.array(p, float),) * 2)
+    for s in (-1, 1):
+        V = [(.23,1.64,-.01),(.43,1.21,-.05),(.52,.79,.03),(.56,.5,.06)]; w = A(*V[3]); L += limbs(V + [tuple((np.array(V[1]) + V[2]) / 2)], V + [tuple((np.array(V[1]) + V[2]) / 2)], s)
+        for i in range(3):
+            r = A((i - 1) * .034, -.14, .012); m = r + A((i - 1) * .012, -.115, .01); e = m + A(0, -.11, .03)
+            if s < 0: r2 = A((i - 1) * .036, -.14, .012); m2 = r2 + A((i - 1) * .02, -.13, .015); e2 = m2 + A((i - 1) * .004, -.17 - .03 * (i == 1), .05)
+            else: z = (-1, 0, 1)[i]; r2 = A(z * .046, -.12, .015); m2 = r2 + A(z * .055, -.13, .035 + .025 * (i == 1)); e2 = m2 + A(z * -.057, -.175, .09)
+            L += limbs([w + r, w + m, w + e], [w + r2, w + m2, w + e2], s)
+        G = [(.15,1.02,0),(.19,.58,.035),(.2,.18,-.02),(.2,.1,.06),(.26,.1,.38),(.3,.08,.6)]; L += limbs(G, G, s)
+    return L
+
+GROUP = lambda n: 'body' if n in ('hips', 'spine', 'chest') else n[:3] + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else ('leg' + n[-1]) if n.startswith(('leg', 'shi', 'foo')) else 'head'
+def group(n): g = GROUP(n); return 'arm' + n[-1] if n.startswith(('arm', 'for', 'wri', 'han', 'fin')) else g
+def load(id):
+    d = json.load(open(f'{root}/{id}.json')); a = {k: np.array(v['data'], float).reshape(-1, v['size']) * v['scale'] for k, v in d['attrs'].items()}; nm = a['normal'][:, :3]; a['normal'] = nm / np.maximum(1e-9, np.linalg.norm(nm, axis=1, keepdims=True)); n = [b['name'] for b in d['bones']]; J = a['skinIndex'].astype(int); W = a['skinWeight']
+    a['part'] = np.array([group(x) for x in n])[J[np.arange(len(J)), W.argmax(1)]]; a['index'] = np.array(d['index']).reshape(-1, 3); return d, a
+def smoother(a):  # 이음매에서 갈라진 꼭짓점을 하나로 보고 이웃과 섞는다
+    _, inv = np.unique(np.rint(a['position'] * 2e4).astype(int), axis=0, return_inverse=True); inv = inv.ravel(); n = inv.max() + 1; I = inv[a['index']]; e = np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); M = sparse.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr(); M = ((M + M.T) > 0).astype(float); M = M + sparse.diags((np.asarray(M.sum(1)).ravel() == 0).astype(float)); M = sparse.diags(1 / np.maximum(1, np.asarray(M.sum(1)).ravel())) @ M; c = np.bincount(inv, minlength=n)[:, None]
+    def go(v, k):
+        u = np.stack([np.bincount(inv, v[:, j], n) for j in range(v.shape[1])], 1) / c
+        for _ in range(k): u = .5 * u + .5 * (M @ u)
+        return u[inv]
+    return go
+def nearest(p, part, b, keep, nrm=None):
+    q = np.empty((len(p), 3)); at = np.zeros(len(p), int)
+    for g in set(part):
+        s = np.where(part == g)[0]; ok = np.where((b['part'] == g) & keep)[0]; ok = ok if len(ok) else np.where(keep)[0]; d, i = cKDTree(b['position'][ok]).query(p[s], 6); i = ok[i]
+        if nrm is not None: d = d + .05 * (1 - np.einsum('ijk,ik->ij', b['normal'][i], nrm[s])); j = d.argmin(1); i = i[np.arange(len(s)), j]
+        else: i = i[:, 0]
+        at[s] = i; q[s] = b['position'][i]
+    return q, at
+def put(d, name, v, kind, scale, norm): v = np.rint(np.asarray(v) / scale).astype(int); d['attrs'][name] = {'size': int(v.shape[1]), 'type': kind, 'norm': norm, 'scale': 1, 'data': v.ravel().tolist()}
+pad = lambda v, w=0: np.c_[v, np.full(len(v), float(w))]
+
+for id, marks, cut in (('rabbit', rabbit, None), ('star', star, (.3, 2.82, .08, .27))):
+    if id == 'star':  # 별 꼭짓점과 목깃이 맞붙어 구워진 삼각형은 머리가 돌 때 막대처럼 늘어난다. 머리를 돌려 보고 크게 늘어나는 것만 뺀다
+        d = json.load(open(f'{root}/{id}.json')); n = [k['name'] for k in d['bones']]; p = np.array(d['attrs']['position']['data']).reshape(-1, 3) * 1e-5; J = np.array(d['attrs']['skinIndex']['data']).reshape(-1, 4); W = np.array(d['attrs']['skinWeight']['data']).reshape(-1, 4) / 255
+        h = ((J == n.index('head')) * W).sum(1)[:, None]; I = np.array(d['index']).reshape(-1, 3); bad = np.zeros(len(I), bool); c = np.array([0, 1.95, 0]); L = lambda q: np.linalg.norm(q[I] - q[np.roll(I, 1, 1)], axis=2).max(1); l0 = L(p)
+        for ax in range(3):
+            for t in (-1.6, 1.6, 3.1): u, v = [k for k in range(3) if k != ax]; q = p - c; r = q.copy(); r[:, u] = q[:, u] * np.cos(t) - q[:, v] * np.sin(t); r[:, v] = q[:, u] * np.sin(t) + q[:, v] * np.cos(t); l = L(p * (1 - h) + (r + c) * h); bad |= (l > .05) & (l > 4 * l0)
+        print('star bridge', bad.sum(), 'of', len(I)); d['index'] = I[~bad].ravel().tolist(); json.dump(d, open(f'{root}/{id}.json', 'w'), separators=(',', ':'))
+    dA, a = load(id); dB, b = load(id + '_w'); L = marks(); P = np.array([l[0] for l in L]); Q = np.array([l[1] for l in L])
+    def field(S, T): _, i = np.unique(np.rint(S * 40).astype(int), axis=0, return_index=True); return RBFInterpolator(S[i], (T - S)[i], kernel='linear', smoothing=.02, neighbors=None)
+    F, G = field(P, Q), field(Q, P); far = lambda f, p: np.concatenate([f(p[i:i + 20000]) for i in range(0, len(p), 20000)])
+    everyA = np.ones(len(a['position']), bool); hold = everyA if cut is None else np.linalg.norm(a['position'] - np.array(cut[:3]), axis=1) > cut[3]
+    # 원래 몸 → 새 몸
+    p = a['position']; t = p + far(F, p); q, at = nearest(t, a['part'], b, np.ones(len(b['position']), bool), a['normal']); S = smoother(a); res = S(q - t, 14); turn = S(t + res - p, 3); n = S(b['normal'][at], 4); n /= np.maximum(1e-6, np.linalg.norm(n, axis=1, keepdims=True)); put(dA, 'turn', pad(turn), 'i16', 1e-4, False); put(dA, 'turnN', pad(n), 'i8', 1 / 127, True)
+    # 새 몸 ← 원래 몸. 속에 든 부품은 원래 몸의 겉 안쪽에 숨어 있다가 드러난다
+    p = b['position']; t = p + far(G, p); q, at = nearest(t, b['part'], a, hold); near, an = q, a['normal'][at]; deep = np.einsum('ij,ij->i', near - t, an); inner = np.clip((deep - .015) / .03, 0, 1)[:, None]; goal = near - an * .004; goal = goal * (1 - inner) + np.where(deep[:, None] > .02, t, goal) * inner; S = smoother(b); far2 = np.linalg.norm(goal - t, axis=1) > .3; goal[far2] = t[far2]; print(id, 'unmatched', far2.sum(), set(b['part'][far2]), p[far2][:3].round(2).tolist()); turn = S(goal, 5) - p; n = S(an * (1 - inner) + b['normal'] * inner, 3); n /= np.maximum(1e-6, np.linalg.norm(n, axis=1, keepdims=True))
+    im = np.asarray(Image.open(f'{root}/s/{id}_color.webp').convert('RGB')); uv = a['uv'] if a['uv'].max() <= 2 else a['uv'] / 65535; X = np.clip((uv[at] * [im.shape[1], im.shape[0]]).astype(int), 0, [im.shape[1] - 1, im.shape[0] - 1]); lin = (im[X[:, 1], X[:, 0]] / 255.) ** 2.2
+    put(dB, 'turn', pad(turn), 'i16', 1e-4, False); put(dB, 'turnN', pad(n), 'i8', 1 / 127, True); put(dB, 'was', np.c_[lin ** .5, 1 - inner[:, 0]], 'u8', 1 / 255, True)
+    for i, d in ((id, dA), (id + '_w', dB)): json.dump(d, open(f'{root}/{i}.json', 'w'), separators=(',', ':'))
+    print(id, 'residual', np.round(np.percentile(np.linalg.norm(res, axis=1), [50, 90, 99, 100]), 3), 'worn', np.round(np.percentile(np.linalg.norm(turn, axis=1), [50, 90, 100]), 3), 'inner %.2f' % inner.mean())

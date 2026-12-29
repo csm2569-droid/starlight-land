@@ -3,7 +3,7 @@
 //   스타페이스: 부러진 별의 뿔, 입에서 늘어진 톱니, 가슴과 허리의 전선, 팔과 정강이의 쇠판
 // 줄에 매달린 추처럼 몸의 움직임보다 늦게 흔들린다. 재질은 모두가 함께 쓰고 버리지 않는다
 import * as THREE from 'three';
-const { sin, cos, PI, max, min, floor } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => max(a, min(b, v));
+const { sin, cos, PI, max, min, floor } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = t => t * t * (3 - 2 * t);
 let MATS = null; const GEOS = {};
 const mats = () => MATS ??= { rust: new THREE.MeshStandardMaterial({ color: 0x5a3c2a, metalness: .6, roughness: .7, envMapIntensity: .7 }), steel: new THREE.MeshStandardMaterial({ color: 0x55575a, metalness: .85, roughness: .45, envMapIntensity: .7 }), brass: new THREE.MeshStandardMaterial({ color: 0x86682e, metalness: .85, roughness: .42, envMapIntensity: .7 }), red: new THREE.MeshStandardMaterial({ color: 0x5e1a17, metalness: 0, roughness: .55, envMapIntensity: .4 }), black: new THREE.MeshStandardMaterial({ color: 0x100f0f, metalness: 0, roughness: .5, envMapIntensity: .4 }), eye: new THREE.MeshStandardMaterial({ color: 0x6e6344, metalness: 0, roughness: .16, envMapIntensity: .8 }), iris: new THREE.MeshStandardMaterial({ color: 0x1c0a03, metalness: 0, roughness: .12, envMapIntensity: .8 }),
   gold: new THREE.MeshStandardMaterial({ color: 0x33240c, metalness: 0, roughness: .5, envMapIntensity: .4, side: THREE.DoubleSide }), mask: new THREE.MeshStandardMaterial({ color: 0x5f563f, metalness: 0, roughness: .55, envMapIntensity: .4, side: THREE.DoubleSide }), blush: new THREE.MeshStandardMaterial({ color: 0x5a2529, metalness: 0, roughness: .6, envMapIntensity: .4, side: THREE.DoubleSide }) };
@@ -37,7 +37,7 @@ export class Dangle {
     const [at, color, r] = LAMP[a.spec.name]; this.lampAt = at; this.lamp = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshStandardMaterial({ color: 0x200604, emissive: color, emissiveIntensity: 0, roughness: .2 })); this.lamp.frustumCulled = false; this.lamp.visible = false; a.root.add(this.lamp);
   }
   // S = 부위마다 벗겨진 정도 (uShed)
-  show(S) { this.on = false; for (const s of this.L) { const v = S.getComponent(s.part) > .7; if (v && !s.g.visible) { s.o = null; s.x = .5; s.vz = 2; } s.g.visible = v; this.on ||= v; } this.lamp.visible = S.x > .7; }
+  show(S) { this.on = false; for (const s of this.L) { const q = clamp((S.getComponent(s.part) - .5) / .4), v = q > .01; if (v && !s.g.visible) { s.o = null; s.x = 0; s.vx = s.vz = 0; } s.g.visible = v; s.g.scale.setScalar(max(.01, ease(q))); this.on ||= v; } const q = clamp((S.x - .55) / .4); this.lamp.visible = q > .01; this.lamp.scale.setScalar(max(.01, q)); }
   update(dt) {
     if (!this.on) return; const a = this.a, t = a.t, W = a.wreck, down = W.lying > .01 ? Q.copy(W.tip).invert() : null;
     for (const s of this.L) {
